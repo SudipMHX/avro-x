@@ -1060,29 +1060,40 @@ begin
 end;
 
 procedure TTopBar.BuildLogoQuickMenu;
-  procedure AddDashItem(const ACaption: string; const PageIdx: Integer);
+  procedure AddItem(const ACaption: string; const ATag: Integer);
   var
     Mi: TMenuItem;
   begin
     Mi := TMenuItem.Create(FLogoPopup);
     Mi.Caption := ACaption;
-    Mi.Tag := PageIdx;
-    Mi.OnClick := LogoQuickItemClick;
+    Mi.Tag := ATag;
+    if ACaption <> '-' then
+      Mi.OnClick := LogoQuickItemClick;
     FLogoPopup.Items.Add(Mi);
   end;
 begin
   if FLogoPopup = nil then
     FLogoPopup := TPopupMenu.Create(Self);
   FLogoPopup.Items.Clear;
-  AddDashItem('Open Avro X Dashboard', 0);
-  AddDashItem('Themes && Appearance', 7);
-  AddDashItem('Settings && Preferences', 5);
+  AddItem('Open Avro X Dashboard', 0);
+  AddItem('Themes && Appearance', 7);
+  AddItem('Settings && Preferences', 5);
+  AddItem('-', 0);
+  AddItem('Jump to System Tray', -1);
+  AddItem('Exit Avro X', -2);
 end;
 
 procedure TTopBar.LogoQuickItemClick(Sender: TObject);
 begin
   if (Sender is TMenuItem) and Assigned(AvroMainForm1) then
-    AvroMainForm1.OpenDashboardPage(TMenuItem(Sender).Tag);
+  begin
+    case TMenuItem(Sender).Tag of
+      -1: AvroMainForm1.Jumptosystemtray1Click(nil);
+      -2: AvroMainForm1.Exit1Click(nil);
+    else
+      AvroMainForm1.OpenDashboardPage(TMenuItem(Sender).Tag);
+    end;
+  end;
 end;
 
 procedure TTopBar.BuildVoiceQuickMenu;

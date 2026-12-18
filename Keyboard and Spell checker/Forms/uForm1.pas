@@ -1730,7 +1730,9 @@ begin
       Exit;
 
     BasePrev := FDirectCommittedRaw;
-    while (BasePrev <> '') and CharInSet(BasePrev[Length(BasePrev)], [' ', '.', ',', '!', '?', ';', ':', #$0964]) do
+    while (BasePrev <> '') and
+      (CharInSet(BasePrev[Length(BasePrev)], [' ', '.', ',', '!', '?', ';', ':']) or
+       (BasePrev[Length(BasePrev)] = WideChar(#$0964))) do
       Delete(BasePrev, Length(BasePrev), 1);
 
     if (BasePrev <> '') and StartsText(BasePrev, CleanCurr) then
@@ -1742,7 +1744,9 @@ begin
     else
       NewTail := '';
 
-    while (NewTail <> '') and CharInSet(NewTail[1], ['.', ',', '!', '?', #$0964]) do
+    while (NewTail <> '') and
+      (CharInSet(NewTail[1], ['.', ',', '!', '?']) or
+       (NewTail[1] = WideChar(#$0964))) do
       Delete(NewTail, 1, 1);
     NewTail := Trim(NewTail);
 
