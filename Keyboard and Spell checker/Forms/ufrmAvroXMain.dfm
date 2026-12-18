@@ -1,6 +1,7 @@
 object frmAvroXMain: TfrmAvroXMain
   Left = 0
   Top = 0
+  BorderStyle = bsNone
   Caption = 'Avro X - Bangla Typing, Reimagined.'
   ClientHeight = 520
   ClientWidth = 840
@@ -108,7 +109,7 @@ object frmAvroXMain: TfrmAvroXMain
       object lblPageDesc: TLabel
         Left = 16
         Top = 29
-        Width = 244
+        Width = 214
         Height = 16
         Anchors = [akLeft, akTop, akRight]
         AutoSize = False
@@ -122,9 +123,9 @@ object frmAvroXMain: TfrmAvroXMain
         ParentFont = False
       end
       object btnTopModeToggle: TButton
-        Left = 268
+        Left = 238
         Top = 12
-        Width = 96
+        Width = 92
         Height = 28
         Anchors = [akTop, akRight]
         Caption = 'Mode: English'
@@ -132,9 +133,9 @@ object frmAvroXMain: TfrmAvroXMain
         OnClick = btnTopModeToggleClick
       end
       object btnTopVoice: TButton
-        Left = 368
+        Left = 334
         Top = 12
-        Width = 88
+        Width = 84
         Height = 28
         Anchors = [akTop, akRight]
         Caption = 'Voice Panel'
@@ -142,9 +143,9 @@ object frmAvroXMain: TfrmAvroXMain
         OnClick = btnTopVoiceClick
       end
       object btnTopTheme: TButton
-        Left = 460
+        Left = 422
         Top = 12
-        Width = 90
+        Width = 84
         Height = 28
         Anchors = [akTop, akRight]
         Caption = 'Next Theme'
@@ -152,9 +153,9 @@ object frmAvroXMain: TfrmAvroXMain
         OnClick = btnTopThemeClick
       end
       object btnTopMinimizeTray: TButton
-        Left = 554
+        Left = 510
         Top = 12
-        Width = 76
+        Width = 64
         Height = 28
         Anchors = [akTop, akRight]
         Caption = 'To Tray'

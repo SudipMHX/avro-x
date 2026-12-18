@@ -38,6 +38,9 @@ type
     private
       FHover: Boolean;
       FActive: Boolean;
+      FHoverAlpha: Single;
+      FHoverTarget: Single;
+      FOnRequestAnim: TNotifyEvent;
       procedure SetActive(const Value: Boolean);
       procedure CMMouseEnter(var Msg: TMessage); message CM_MOUSEENTER;
       procedure CMMouseLeave(var Msg: TMessage); message CM_MOUSELEAVE;
@@ -53,7 +56,9 @@ type
     public
       class constructor Create;
       constructor Create(AOwner: TComponent); override;
+      function StepHoverAnim: Boolean;
       property Active: Boolean read FActive write SetActive;
+      property OnRequestAnim: TNotifyEvent read FOnRequestAnim write FOnRequestAnim;
   end;
 
   TfrmAvroXMain = class(TForm)
@@ -318,7 +323,17 @@ type
       lblShortcutRef: TLabel;
 
       pbTopBarBg: TPaintBox;
+      FAnimTimer: TTimer;
+      FPageSweep: Single;
+      FBtnWinMin: TButton;
+      FBtnWinClose: TButton;
 
+      procedure HeaderDragMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+      procedure WinMinClick(Sender: TObject);
+      procedure WinCloseClick(Sender: TObject);
+      procedure NavRequestAnim(Sender: TObject);
+      procedure AnimTimerTick(Sender: TObject);
+      procedure StartUiAnim;
       procedure BuildExtendedPages;
       procedure TopBarBgPaint(Sender: TObject);
       procedure UpdateNavVisuals;
@@ -344,6 +359,8 @@ type
       procedure RefreshMicrophoneList;
       procedure RefreshVoiceDiagnostic;
       procedure RefreshLogoAssets;
+    protected
+      procedure CreateParams(var Params: TCreateParams); override;
     public
       procedure RefreshFromAppState;
       procedure OpenPage(const PageIndex: Integer);
@@ -431,14 +448,59 @@ procedure TAvroNavButton.CMMouseEnter(var Msg: TMessage);
 begin
   inherited;
   FHover := True;
-  Invalidate;
+  if AvroTheme.EffectiveReducedMotion then
+  begin
+    FHoverAlpha := 1.0;
+    FHoverTarget := 1.0;
+    Invalidate;
+  end
+  else
+  begin
+    FHoverTarget := 1.0;
+    if Assigned(FOnRequestAnim) then
+      FOnRequestAnim(Self);
+  end;
 end;
 
 procedure TAvroNavButton.CMMouseLeave(var Msg: TMessage);
 begin
   inherited;
   FHover := False;
+  if AvroTheme.EffectiveReducedMotion then
+  begin
+    FHoverAlpha := 0.0;
+    FHoverTarget := 0.0;
+    Invalidate;
+  end
+  else
+  begin
+    FHoverTarget := 0.0;
+    if Assigned(FOnRequestAnim) then
+      FOnRequestAnim(Self);
+  end;
+end;
+
+function TAvroNavButton.StepHoverAnim: Boolean;
+const
+  STEP = 0.18;
+begin
+  if Abs(FHoverTarget - FHoverAlpha) <= 0.02 then
+  begin
+    if FHoverAlpha <> FHoverTarget then
+    begin
+      FHoverAlpha := FHoverTarget;
+      Invalidate;
+    end;
+    Exit(False);
+  end;
+  if FHoverAlpha < FHoverTarget then
+    FHoverAlpha := FHoverAlpha + STEP
+  else
+    FHoverAlpha := FHoverAlpha - STEP;
+  if FHoverAlpha < 0.0 then FHoverAlpha := 0.0
+  else if FHoverAlpha > 1.0 then FHoverAlpha := 1.0;
   Invalidate;
+  Result := True;
 end;
 
 procedure TAvroNavButton.PaintNavToCanvas(const C: TCanvas; const R: TRect; const HasFocus: Boolean);
@@ -447,6 +509,7 @@ var
   P: TAvroThemePalette;
   FillCol, TextCol: TColor;
   CleanCaption: string;
+  T: Single;
 begin
   P := AvroTheme.Palette;
   C.Brush.Style := bsSolid;
@@ -473,10 +536,11 @@ begin
     TextCol := ContrastTextColor(FillCol);
     C.Font.Style := [fsBold];
   end
-  else if FHover then
+  else if FHoverAlpha > 0.01 then
   begin
-    FillCol := P.CardHoverBg;
-    DrawRoundedPill(C, PillR, FillCol, P.BorderSubtle, 6.0);
+    T := EaseOutCubic(FHoverAlpha);
+    FillCol := BlendColors(P.SidebarBg, P.CardHoverBg, T);
+    DrawRoundedPill(C, PillR, FillCol, BlendColors(P.SidebarBg, P.BorderSubtle, T), 6.0);
     TextCol := ContrastTextColor(FillCol);
     C.Font.Style := [];
   end
@@ -544,11 +608,22 @@ end;
 
 { TfrmAvroXMain }
 
+procedure TfrmAvroXMain.CreateParams(var Params: TCreateParams);
+begin
+  inherited CreateParams(Params);
+  Params.Style := Params.Style or WS_MINIMIZEBOX or WS_SYSMENU;
+end;
+
 procedure TfrmAvroXMain.FormCreate(Sender: TObject);
 var
   Ver: TFileVersion;
 begin
   FIsSyncing := True;
+  FPageSweep := 1.0;
+  FAnimTimer := TTimer.Create(Self);
+  FAnimTimer.Interval := 16;
+  FAnimTimer.OnTimer := AnimTimerTick;
+  FAnimTimer.Enabled := False;
   try
     Font.Name := ResolveFontFamily;
     BuildExtendedPages;
@@ -576,6 +651,8 @@ end;
 
 procedure TfrmAvroXMain.FormDestroy(Sender: TObject);
 begin
+  if Assigned(FAnimTimer) then
+    FAnimTimer.Enabled := False;
   if Assigned(Updater) then
     Updater.OnStatus := nil;
   AvroTheme.UnregisterListener(ThemeChangedHandler);
@@ -595,6 +672,7 @@ begin
 
   ApplyTheme;
   RefreshFromAppState;
+  AnimateWindowReveal(Self, 160);
 end;
 
 procedure TfrmAvroXMain.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
@@ -727,11 +805,70 @@ begin
   Invalidate;
 end;
 
+procedure TfrmAvroXMain.HeaderDragMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if Button = mbLeft then
+  begin
+    ReleaseCapture;
+    Perform(WM_SYSCOMMAND, $F012, 0);
+  end;
+end;
+
+procedure TfrmAvroXMain.WinMinClick(Sender: TObject);
+begin
+  WindowState := wsMinimized;
+end;
+
+procedure TfrmAvroXMain.WinCloseClick(Sender: TObject);
+begin
+  Hide;
+end;
+
+procedure TfrmAvroXMain.NavRequestAnim(Sender: TObject);
+begin
+  StartUiAnim;
+end;
+
+procedure TfrmAvroXMain.StartUiAnim;
+begin
+  if Assigned(FAnimTimer) and (not AvroTheme.EffectiveReducedMotion) then
+    FAnimTimer.Enabled := True;
+end;
+
+procedure TfrmAvroXMain.AnimTimerTick(Sender: TObject);
+var
+  I: Integer;
+  NeedMore: Boolean;
+begin
+  NeedMore := False;
+  if FPageSweep < 1.0 then
+  begin
+    FPageSweep := FPageSweep + 0.12;
+    if FPageSweep >= 1.0 then
+      FPageSweep := 1.0
+    else
+      NeedMore := True;
+    if Assigned(pbTopBarBg) then
+      pbTopBarBg.Invalidate;
+  end;
+
+  for I := Low(FNavBtns) to High(FNavBtns) do
+  begin
+    if Assigned(FNavBtns[I]) and FNavBtns[I].StepHoverAnim then
+      NeedMore := True;
+  end;
+
+  if (not NeedMore) and Assigned(FAnimTimer) then
+    FAnimTimer.Enabled := False;
+end;
+
 procedure TfrmAvroXMain.TopBarBgPaint(Sender: TObject);
 var
   P: TAvroThemePalette;
-  R, LineR: TRect;
+  R, LineR, SweepR: TRect;
   C: TCanvas;
+  SweepW: Integer;
 begin
   if not Assigned(pbTopBarBg) then
     Exit;
@@ -750,12 +887,20 @@ begin
   end;
 
   LineR := Rect(R.Left, R.Bottom - 3, R.Right, R.Bottom);
-  if P.UseGradient then
-    DrawGradientSurface(C, LineR, P.GradientStart, P.GradientEnd)
-  else
+  C.Brush.Color := P.BorderSubtle;
+  C.FillRect(LineR);
+
+  SweepW := Round(R.Width * EaseOutCubic(FPageSweep));
+  if SweepW > 0 then
   begin
-    C.Brush.Color := P.Accent;
-    C.FillRect(LineR);
+    SweepR := Rect(R.Left, R.Bottom - 3, R.Left + SweepW, R.Bottom);
+    if P.UseGradient then
+      DrawGradientSurface(C, SweepR, P.GradientStart, P.GradientEnd)
+    else
+    begin
+      C.Brush.Color := P.Accent;
+      C.FillRect(SweepR);
+    end;
   end;
 end;
 
@@ -960,6 +1105,15 @@ begin
       end;
   end;
   UpdateNavVisuals;
+  if AvroTheme.EffectiveReducedMotion then
+    FPageSweep := 1.0
+  else
+  begin
+    FPageSweep := 0.12;
+    StartUiAnim;
+  end;
+  if Assigned(pbTopBarBg) then
+    pbTopBarBg.Invalidate;
 end;
 
 procedure TfrmAvroXMain.OpenPage(const PageIndex: Integer);
@@ -1762,6 +1916,7 @@ procedure TfrmAvroXMain.BuildExtendedPages;
     Result.Tag := ATag;
     Result.Caption := ACaption;
     Result.OnClick := NavButtonClick;
+    Result.OnRequestAnim := NavRequestAnim;
   end;
 
   function MakePage(const AHeight: Integer): TPanel;
@@ -1829,12 +1984,39 @@ const
 var
   I: Integer;
 begin
-  // 0. Modern top header gradient canvas
+  // 0. Modern top header gradient canvas + borderless window drag & controls
   pbTopBarBg := TPaintBox.Create(Self);
   pbTopBarBg.Parent := pnlTopBar;
   pbTopBarBg.Align := alClient;
   pbTopBarBg.OnPaint := TopBarBgPaint;
+  pbTopBarBg.OnMouseDown := HeaderDragMouseDown;
   pbTopBarBg.SendToBack;
+
+  pnlTopBar.OnMouseDown := HeaderDragMouseDown;
+  lblPageTitle.OnMouseDown := HeaderDragMouseDown;
+  lblPageDesc.OnMouseDown := HeaderDragMouseDown;
+  pnlBrand.OnMouseDown := HeaderDragMouseDown;
+  imgBrandLogo.OnMouseDown := HeaderDragMouseDown;
+  lblBrandTitle.OnMouseDown := HeaderDragMouseDown;
+  lblBrandTagline.OnMouseDown := HeaderDragMouseDown;
+
+  FBtnWinMin := TButton.Create(Self);
+  FBtnWinMin.Parent := pnlTopBar;
+  FBtnWinMin.SetBounds(582, 12, 30, 28);
+  FBtnWinMin.Anchors := [akTop, akRight];
+  FBtnWinMin.Caption := '-';
+  FBtnWinMin.Hint := 'Minimize';
+  FBtnWinMin.ShowHint := True;
+  FBtnWinMin.OnClick := WinMinClick;
+
+  FBtnWinClose := TButton.Create(Self);
+  FBtnWinClose.Parent := pnlTopBar;
+  FBtnWinClose.SetBounds(616, 12, 30, 28);
+  FBtnWinClose.Anchors := [akTop, akRight];
+  FBtnWinClose.Caption := 'X';
+  FBtnWinClose.Hint := 'Hide to Tray';
+  FBtnWinClose.ShowHint := True;
+  FBtnWinClose.OnClick := WinCloseClick;
 
   // 1. Accessible left-aligned sidebar navigation buttons (in display order)
   FNavBtns[0]  := MakeNavBtn(0,  64,  'Dashboard');

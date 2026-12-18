@@ -112,11 +112,136 @@ procedure DrawRoundedPill(const Canvas: TCanvas; const R: TRect;
 procedure Draw2050GlassCapsule(const Canvas: TCanvas; const R: TRect;
   const BaseCol, GradStart, GradEnd, BorderCol: TColor;
   const UseGradient, IsDark: Boolean; const Radius: Single = 10.0);
+function EaseOutCubic(const T: Single): Single;
+function SmoothLerp(const A, B, T: Single): Single;
+procedure AnimateWindowReveal(const AForm: TForm; const DurationMs: Integer = 160);
 
 implementation
 
 uses
   uRegistrySettings;
+
+type
+  TFormRevealAnimator = class(TComponent)
+    private
+      FForm: TForm;
+      FTimer: TTimer;
+      FStartTick: UInt64;
+      FDurationMs: Integer;
+      procedure OnTick(Sender: TObject);
+    public
+      constructor CreateAnimator(const AForm: TForm; const DurationMs: Integer);
+      destructor Destroy; override;
+      procedure Restart(const DurationMs: Integer);
+  end;
+
+function EaseOutCubic(const T: Single): Single;
+var
+  C, Inv: Single;
+begin
+  C := T;
+  if C < 0.0 then C := 0.0
+  else if C > 1.0 then C := 1.0;
+  Inv := 1.0 - C;
+  Result := 1.0 - (Inv * Inv * Inv);
+end;
+
+function SmoothLerp(const A, B, T: Single): Single;
+begin
+  Result := A + (B - A) * T;
+end;
+
+constructor TFormRevealAnimator.CreateAnimator(const AForm: TForm; const DurationMs: Integer);
+begin
+  inherited Create(AForm);
+  Name := 'AvroRevealAnim';
+  FForm := AForm;
+  FTimer := TTimer.Create(Self);
+  FTimer.Enabled := False;
+  FTimer.Interval := 15;
+  FTimer.OnTimer := OnTick;
+  Restart(DurationMs);
+end;
+
+destructor TFormRevealAnimator.Destroy;
+begin
+  if Assigned(FTimer) then
+    FTimer.Enabled := False;
+  inherited Destroy;
+end;
+
+procedure TFormRevealAnimator.Restart(const DurationMs: Integer);
+begin
+  if (FForm = nil) or AvroTheme.EffectiveReducedMotion then
+  begin
+    if Assigned(FForm) then
+    begin
+      FForm.AlphaBlend := False;
+      FForm.AlphaBlendValue := 255;
+    end;
+    if Assigned(FTimer) then
+      FTimer.Enabled := False;
+    Exit;
+  end;
+
+  FDurationMs := DurationMs;
+  if FDurationMs < 60 then
+    FDurationMs := 60;
+  FStartTick := GetTickCount64;
+  FForm.AlphaBlend := True;
+  FForm.AlphaBlendValue := 160;
+  FTimer.Enabled := True;
+end;
+
+procedure TFormRevealAnimator.OnTick(Sender: TObject);
+var
+  Elapsed: UInt64;
+  T, Eased: Single;
+begin
+  if (FForm = nil) or (not FForm.Visible) then
+  begin
+    FTimer.Enabled := False;
+    if Assigned(FForm) then
+    begin
+      FForm.AlphaBlend := False;
+      FForm.AlphaBlendValue := 255;
+    end;
+    Exit;
+  end;
+
+  Elapsed := GetTickCount64 - FStartTick;
+  T := Elapsed / FDurationMs;
+  if T >= 1.0 then
+  begin
+    FTimer.Enabled := False;
+    FForm.AlphaBlend := False;
+    FForm.AlphaBlendValue := 255;
+  end
+  else
+  begin
+    Eased := EaseOutCubic(T);
+    FForm.AlphaBlendValue := Round(SmoothLerp(160.0, 255.0, Eased));
+  end;
+end;
+
+procedure AnimateWindowReveal(const AForm: TForm; const DurationMs: Integer);
+var
+  Anim: TFormRevealAnimator;
+begin
+  if AForm = nil then
+    Exit;
+  if AvroTheme.EffectiveReducedMotion then
+  begin
+    AForm.AlphaBlend := False;
+    AForm.AlphaBlendValue := 255;
+    Exit;
+  end;
+  Anim := TFormRevealAnimator(AForm.FindComponent('AvroRevealAnim'));
+  if Anim <> nil then
+    Anim.Restart(DurationMs)
+  else
+    TFormRevealAnimator.CreateAnimator(AForm, DurationMs);
+end;
 
 var
   GThemeManager: TAvroThemeManager = nil;

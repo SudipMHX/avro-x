@@ -170,6 +170,8 @@ type
       FVoiceBlinkOn: Boolean;
       FVoicePopup:  TPopupMenu;
       FLogoPopup:   TPopupMenu;
+      FFadeTimer:   TTimer;
+      FTargetAlpha: Byte;
 
       procedure AppIcon_DrawState;
       procedure ButtonMode_DrawState;
@@ -214,6 +216,7 @@ type
       procedure BarBtnMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
       procedure BarBtnMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
       procedure VoiceTimerTick(Sender: TObject);
+      procedure FadeTimerTick(Sender: TObject);
       procedure BuildLogoQuickMenu;
       procedure LogoQuickItemClick(Sender: TObject);
       procedure BuildVoiceQuickMenu;
@@ -486,9 +489,15 @@ begin
   FBtnSettings.OnMouseUp := BarBtnMouseUp;
 
   FVoiceTimer := TTimer.Create(Self);
-  FVoiceTimer.Interval := 450;
+  FVoiceTimer.Interval := 260;
   FVoiceTimer.OnTimer := VoiceTimerTick;
   FVoiceTimer.Enabled := True;
+
+  FFadeTimer := TTimer.Create(Self);
+  FFadeTimer.Interval := 16;
+  FFadeTimer.OnTimer := FadeTimerTick;
+  FFadeTimer.Enabled := False;
+  FTargetAlpha := 255;
 
   BuildVoiceQuickMenu;
   HideLegacyControls;
@@ -501,6 +510,8 @@ end;
 procedure TTopBar.FormHide(Sender: TObject);
 begin
   TransparencyTimer.Enabled := False;
+  if Assigned(FFadeTimer) then
+    FFadeTimer.Enabled := False;
   if not ApplicationClosing then
     SaveUISettings;
 end;
@@ -517,6 +528,17 @@ var
 begin
   ApplySkin;
   InitHints;
+
+  AlphaBlend := True;
+  FTargetAlpha := 255;
+  if AvroTheme.EffectiveReducedMotion then
+    AlphaBlendValue := 255
+  else
+  begin
+    AlphaBlendValue := 175;
+    if Assigned(FFadeTimer) then
+      FFadeTimer.Enabled := True;
+  end;
 
   TransparencyTimer.Enabled := True;
 
@@ -1075,12 +1097,12 @@ begin
   if FLogoPopup = nil then
     FLogoPopup := TPopupMenu.Create(Self);
   FLogoPopup.Items.Clear;
-  AddItem('Open Avro X Dashboard', 0);
-  AddItem('Themes && Appearance', 7);
-  AddItem('Settings && Preferences', 5);
+  AddItem('Dashboard', 0);
+  AddItem('Themes', 7);
+  AddItem('Settings', 5);
   AddItem('-', 0);
-  AddItem('Jump to System Tray', -1);
-  AddItem('Exit Avro X', -2);
+  AddItem('Tray', -1);
+  AddItem('Exit', -2);
 end;
 
 procedure TTopBar.LogoQuickItemClick(Sender: TObject);
@@ -1174,6 +1196,40 @@ begin
 end;
 {$HINTS Off}
 
+procedure TTopBar.FadeTimerTick(Sender: TObject);
+var
+  Cur, Step: Integer;
+begin
+  Cur := AlphaBlendValue;
+  if Cur = FTargetAlpha then
+  begin
+    if Assigned(FFadeTimer) then
+      FFadeTimer.Enabled := False;
+    Exit;
+  end;
+
+  Step := 14;
+  if Cur < FTargetAlpha then
+  begin
+    Inc(Cur, Step);
+    if Cur >= FTargetAlpha then
+    begin
+      Cur := FTargetAlpha;
+      FFadeTimer.Enabled := False;
+    end;
+  end
+  else
+  begin
+    Dec(Cur, Step);
+    if Cur <= FTargetAlpha then
+    begin
+      Cur := FTargetAlpha;
+      FFadeTimer.Enabled := False;
+    end;
+  end;
+  AlphaBlendValue := Byte(Cur);
+end;
+
 procedure TTopBar.TransparencyTimerTimer(Sender: TObject);
 var
   pos:        TPoint;
@@ -1230,32 +1286,25 @@ begin
   begin
     if ThisResult = True then
     begin
-      while Self.AlphaBlendValue < 255 do
-      begin
-        if (Self.AlphaBlendValue + 50) > 255 then
-          Self.AlphaBlendValue := 255
-        else
-          Self.AlphaBlendValue := Self.AlphaBlendValue + 50;
-        Application.ProcessMessages;
-        SysUtils.Sleep(50);
-      end;
-
+      FTargetAlpha := 255;
+      if AvroTheme.EffectiveReducedMotion or (not Assigned(FFadeTimer)) then
+        Self.AlphaBlendValue := 255
+      else
+        FFadeTimer.Enabled := True;
       LastResult := ThisResult;
     end
     else
     begin
       if SecondsBetween(now, EnableTime) >= 5 then
       begin
-        while Self.AlphaBlendValue > StrToInt(TopBarTransparencyLevel) do
-        begin
-          if (Self.AlphaBlendValue - 50) < StrToInt(TopBarTransparencyLevel) then
-            Self.AlphaBlendValue := StrToInt(TopBarTransparencyLevel)
-          else
-            Self.AlphaBlendValue := Self.AlphaBlendValue - 50;
-          Application.ProcessMessages;
-          SysUtils.Sleep(50);
-        end;
-
+        i := StrToIntDef(TopBarTransparencyLevel, 80);
+        if i < 60 then i := 60
+        else if i > 255 then i := 255;
+        FTargetAlpha := Byte(i);
+        if AvroTheme.EffectiveReducedMotion or (not Assigned(FFadeTimer)) then
+          Self.AlphaBlendValue := FTargetAlpha
+        else
+          FFadeTimer.Enabled := True;
         LastResult := ThisResult;
       end;
     end;

@@ -480,6 +480,7 @@ begin
     Icon.Assign(Application.Icon);
   AssignAvroXLogoToImage(Image1, Image1.Width);
   AvroTheme.ApplyFormChrome(Self, False);
+  AnimateWindowReveal(Self, 150);
   Panel1.ParentBackground := False;
   Panel1.Color := AvroTheme.Palette.TitleBarBg;
 

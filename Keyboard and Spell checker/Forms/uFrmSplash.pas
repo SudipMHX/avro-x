@@ -74,6 +74,7 @@ begin
   Position := poScreenCenter;
   Image1.Visible := False;
   AvroTheme.ApplyFormChrome(Self, True);
+  AnimateWindowReveal(Self, 180);
   Log('Splash created');
 end;
 

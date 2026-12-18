@@ -178,6 +178,7 @@ begin
   PrepareForTargetWindow;
   Left := Screen.WorkAreaRect.Right - Width - 20;
   Top := Screen.WorkAreaRect.Bottom - Height - 20;
+  AnimateWindowReveal(Self, 150);
 end;
 
 procedure TfrmVoicePanel.PrepareForTargetWindow;

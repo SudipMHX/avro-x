@@ -146,6 +146,7 @@ begin
   Caption := 'Update available for Avro X';
   TOPMOST(self.Handle);
   self.Show;
+  AnimateWindowReveal(Self, 160);
 end;
 { =============================================================================== }
 
