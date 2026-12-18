@@ -1269,11 +1269,6 @@ object AvroMainForm1: TAvroMainForm1
     object N8: TMenuItem
       Caption = '-'
     end
-    object AvroMouseClicknType2: TMenuItem
-      Caption = 'Avro Mouse - Click '#39'n Type!'
-      ImageIndex = 9
-      OnClick = AvroMouseClicknType2Click
-    end
   end
   object Popup_Exit: TPopupMenu
     AutoHotkeys = maManual
@@ -1337,11 +1332,6 @@ object AvroMainForm1: TAvroMainForm1
       Caption = 'Bangla Typing with Fixed Keyboard Layouts'
       ImageIndex = 7
       OnClick = BanglaTypingwithFixedKeyboardLayouts1Click
-    end
-    object BanglaTypingwithAvroMouse1: TMenuItem
-      Caption = 'Bangla Typing with Avro Mouse'
-      ImageIndex = 7
-      OnClick = BanglaTypingwithAvroMouse1Click
     end
     object FrequentlyAskedQuestionsFAQ1: TMenuItem
       Caption = 'Frequently Asked Questions (FAQ)'
@@ -1419,11 +1409,6 @@ object AvroMainForm1: TAvroMainForm1
         ImageIndex = 22
         OnClick = Showactivekeyboardlayout1Click
       end
-    end
-    object AvroMouseClicknType3: TMenuItem
-      Caption = 'Avro Mouse - Click '#39'n Type!'
-      ImageIndex = 9
-      OnClick = AvroMouseClicknType2Click
     end
     object N18: TMenuItem
       Caption = '-'
@@ -1551,11 +1536,6 @@ object AvroMainForm1: TAvroMainForm1
         ImageIndex = 7
         OnClick = BanglaTypingwithFixedKeyboardLayouts1Click
       end
-      object BanglaTypingwithAvroMouse2: TMenuItem
-        Caption = 'Bangla Typing with Avro Mouse'
-        ImageIndex = 7
-        OnClick = BanglaTypingwithAvroMouse1Click
-      end
       object FrequentlyAskedQuestionsFAQ2: TMenuItem
         Caption = 'Frequently Asked Questions (FAQ)'
         ImageIndex = 7
@@ -1679,11 +1659,6 @@ object AvroMainForm1: TAvroMainForm1
       Caption = 'Layout Viewer : Show active keyboard layout...'
       ImageIndex = 22
       OnClick = Showactivekeyboardlayout1Click
-    end
-    object AvroMouseClicknType1: TMenuItem
-      Caption = 'Avro Mouse : Click '#39'n Type!'
-      ImageIndex = 9
-      OnClick = AvroMouseClicknType2Click
     end
     object N5: TMenuItem
       Caption = '-'
@@ -1819,11 +1794,6 @@ object AvroMainForm1: TAvroMainForm1
         OnClick = Showactivekeyboardlayout1Click
       end
     end
-    object AvroMouseClicknType4: TMenuItem
-      Caption = 'Avro Mouse - Click '#39'n Type!'
-      ImageIndex = 9
-      OnClick = AvroMouseClicknType2Click
-    end
     object N31: TMenuItem
       Caption = '-'
     end
@@ -1866,11 +1836,6 @@ object AvroMainForm1: TAvroMainForm1
         Caption = 'Layout Viewer : Show active keyboard layout...'
         ImageIndex = 22
         OnClick = Showactivekeyboardlayout1Click
-      end
-      object AvroMouseClicknType5: TMenuItem
-        Caption = 'Avro Mouse : Click '#39'n Type!'
-        ImageIndex = 9
-        OnClick = AvroMouseClicknType2Click
       end
       object FontFixerSetdefaultBanglafont2: TMenuItem
         Caption = 'Font Fixer: Set default Bangla font'
@@ -2088,11 +2053,6 @@ object AvroMainForm1: TAvroMainForm1
         Caption = 'Bangla Typing with Fixed Keyboard Layouts'
         ImageIndex = 7
         OnClick = BanglaTypingwithFixedKeyboardLayouts1Click
-      end
-      object BanglaTypingwithAvroMouse3: TMenuItem
-        Caption = 'Bangla Typing with Avro Mouse'
-        ImageIndex = 7
-        OnClick = BanglaTypingwithAvroMouse1Click
       end
       object FrequentlyAskedQuestionsFAQ3: TMenuItem
         Caption = 'Frequently Asked Questions (FAQ)'

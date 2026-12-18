@@ -34,7 +34,6 @@ uses
   ufrmAbout in 'Forms\ufrmAbout.pas' {frmAbout},
   ufrmAboutSkinLayout in 'Forms\ufrmAboutSkinLayout.pas' {frmAboutSkinLayout},
   ufrmAutoCorrect in 'Forms\ufrmAutoCorrect.pas' {frmAutoCorrect},
-  ufrmAvroMouse in 'Forms\ufrmAvroMouse.pas' {frmAvroMouse},
   ufrmOptions in 'Forms\ufrmOptions.pas' {frmOptions},
   ufrmPrevW in 'Forms\ufrmPrevW.pas' {frmPrevW},
   ufrmUpdateNotify in 'Forms\ufrmUpdateNotify.pas' {frmUpdateNotify},

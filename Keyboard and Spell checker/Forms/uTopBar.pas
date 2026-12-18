@@ -169,6 +169,7 @@ type
       FVoiceTimer:  TTimer;
       FVoiceBlinkOn: Boolean;
       FVoicePopup:  TPopupMenu;
+      FLogoPopup:   TPopupMenu;
 
       procedure AppIcon_DrawState;
       procedure ButtonMode_DrawState;
@@ -213,6 +214,8 @@ type
       procedure BarBtnMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
       procedure BarBtnMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
       procedure VoiceTimerTick(Sender: TObject);
+      procedure BuildLogoQuickMenu;
+      procedure LogoQuickItemClick(Sender: TObject);
       procedure BuildVoiceQuickMenu;
       procedure VoiceQuickBanglaClick(Sender: TObject);
       procedure VoiceQuickEnglishClick(Sender: TObject);
@@ -573,10 +576,12 @@ begin
       if Self.Top < 0 then
         Self.Top := 0;
 
-      // Was form moved? If not, show menu
+      // Was form moved? If not, show minimal 3-item Dashboard menu
       if ((MeTop = Self.Top) and (MeLeft = Self.Left)) then
-        // Form wasn't moved. Show menu
-        AvroMainForm1.Popup_Main.Popup(ImgAppIcon.Left + Left, ImgAppIcon.Top + ImgAppIcon.Height + Top);
+      begin
+        BuildLogoQuickMenu;
+        FLogoPopup.Popup(ImgAppIcon.Left + Left, ImgAppIcon.Top + ImgAppIcon.Height + Top);
+      end;
 
     end;
 
@@ -591,7 +596,10 @@ begin
   AppIcon_DrawState;
 
   if Button <> mbleft then
-    AvroMainForm1.Popup_Main.Popup(ImgAppIcon.Left + Left, ImgAppIcon.Top + ImgAppIcon.Height + Top);
+  begin
+    BuildLogoQuickMenu;
+    FLogoPopup.Popup(ImgAppIcon.Left + Left, ImgAppIcon.Top + ImgAppIcon.Height + Top);
+  end;
 end;
 
 { =============================================================================== }
@@ -664,7 +672,7 @@ begin
   ButtonMouse_MouseDown := False;
   ButtonMouse_DrawState;
 
-  AvroMainForm1.AvroMouseClicknType2Click(nil);
+  AvroMainForm1.OpenDashboard;
 end;
 
 { =============================================================================== }
@@ -993,7 +1001,10 @@ begin
     if (MeTop <> Self.Top) or (MeLeft <> Self.Left) then
       SaveUISettings
     else
-      AvroMainForm1.Popup_Main.Popup(Left + PB.Left, Top + PB.Top + PB.Height + 2);
+    begin
+      BuildLogoQuickMenu;
+      FLogoPopup.Popup(Left + PB.Left, Top + PB.Top + PB.Height + 2);
+    end;
     Exit;
   end;
 
@@ -1018,9 +1029,12 @@ begin
   PopPt := Point(Left + PB.Left, Top + PB.Top + PB.Height + 2);
 
   case PB.Tag of
-    1: // Logo
+    1: // Logo (minimal 3-option Dashboard quick menu)
       if Button <> mbLeft then
-        AvroMainForm1.Popup_Main.Popup(PopPt.X, PopPt.Y);
+      begin
+        BuildLogoQuickMenu;
+        FLogoPopup.Popup(PopPt.X, PopPt.Y);
+      end;
 
     2: // Language Switch
       if Button = mbLeft then
@@ -1043,6 +1057,32 @@ begin
       else
         AvroMainForm1.Popup_Tools.Popup(PopPt.X, PopPt.Y);
   end;
+end;
+
+procedure TTopBar.BuildLogoQuickMenu;
+  procedure AddDashItem(const ACaption: string; const PageIdx: Integer);
+  var
+    Mi: TMenuItem;
+  begin
+    Mi := TMenuItem.Create(FLogoPopup);
+    Mi.Caption := ACaption;
+    Mi.Tag := PageIdx;
+    Mi.OnClick := LogoQuickItemClick;
+    FLogoPopup.Items.Add(Mi);
+  end;
+begin
+  if FLogoPopup = nil then
+    FLogoPopup := TPopupMenu.Create(Self);
+  FLogoPopup.Items.Clear;
+  AddDashItem('Open Avro X Dashboard', 0);
+  AddDashItem('Themes && Appearance', 7);
+  AddDashItem('Settings && Preferences', 5);
+end;
+
+procedure TTopBar.LogoQuickItemClick(Sender: TObject);
+begin
+  if (Sender is TMenuItem) and Assigned(AvroMainForm1) then
+    AvroMainForm1.OpenDashboardPage(TMenuItem(Sender).Tag);
 end;
 
 procedure TTopBar.BuildVoiceQuickMenu;

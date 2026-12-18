@@ -162,9 +162,6 @@
         <DCCReference Include="Forms\ufrmAutoCorrect.pas">
             <Form>frmAutoCorrect</Form>
         </DCCReference>
-        <DCCReference Include="Forms\ufrmAvroMouse.pas">
-            <Form>frmAvroMouse</Form>
-        </DCCReference>
         <DCCReference Include="Forms\ufrmOptions.pas">
             <Form>frmOptions</Form>
         </DCCReference>

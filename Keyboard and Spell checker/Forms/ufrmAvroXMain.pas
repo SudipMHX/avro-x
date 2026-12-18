@@ -86,7 +86,6 @@ type
     btnDashToggleMode: TButton;
     btnDashVoicePanel: TButton;
     btnDashTopBar: TButton;
-    btnDashAvroMouse: TButton;
     btnDashSpellChecker: TButton;
     cardDashShortcuts: TPanel;
     lblDashShortcutsTitle: TLabel;
@@ -204,7 +203,6 @@ type
     lblSetToolsTitle: TLabel;
     btnToolSpellChecker: TButton;
     btnToolUnicodeBijoy: TButton;
-    btnToolAvroMouse: TButton;
     cardSetBackup: TPanel;
     lblSetBackupTitle: TLabel;
     btnExportBackup: TButton;
@@ -238,7 +236,6 @@ type
     procedure btnTopThemeClick(Sender: TObject);
     procedure btnTopMinimizeTrayClick(Sender: TObject);
     procedure btnDashTopBarClick(Sender: TObject);
-    procedure btnDashAvroMouseClick(Sender: TObject);
     procedure btnDashSpellCheckerClick(Sender: TObject);
     procedure TypingControlChange(Sender: TObject);
     procedure btnManageAutoCorrectClick(Sender: TObject);
@@ -333,6 +330,7 @@ type
       procedure RefreshLogoAssets;
     public
       procedure RefreshFromAppState;
+      procedure OpenPage(const PageIndex: Integer);
   end;
 
 var
@@ -940,6 +938,11 @@ begin
   UpdateNavVisuals;
 end;
 
+procedure TfrmAvroXMain.OpenPage(const PageIndex: Integer);
+begin
+  SelectPage(PageIndex);
+end;
+
 procedure TfrmAvroXMain.NavButtonClick(Sender: TObject);
 begin
   if Sender is TButton then
@@ -1295,12 +1298,6 @@ begin
   else
     AvroMainForm1.RestoreFromTray;
   RefreshFromAppState;
-end;
-
-procedure TfrmAvroXMain.btnDashAvroMouseClick(Sender: TObject);
-begin
-  if Assigned(AvroMainForm1) then
-    AvroMainForm1.AvroMouseClicknType2Click(nil);
 end;
 
 procedure TfrmAvroXMain.btnDashSpellCheckerClick(Sender: TObject);

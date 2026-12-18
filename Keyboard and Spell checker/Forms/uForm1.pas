@@ -61,7 +61,6 @@ type
     EnableAutoCorrect1: TMenuItem;
     ManageAutoCorrectentries1: TMenuItem;
     LayoutViewerShowactivekeyboardlayout1: TMenuItem;
-    AvroMouseClicknType1: TMenuItem;
     KeyboardLayoutEditorBuildcustomlayouts1: TMenuItem;
     N3: TMenuItem;
     Options1: TMenuItem;
@@ -80,7 +79,6 @@ type
     N7: TMenuItem;
     Showactivekeyboardlayout1: TMenuItem;
     N8: TMenuItem;
-    AvroMouseClicknType2: TMenuItem;
     Jumptosystemtray1: TMenuItem;
     Exit1: TMenuItem;
     Configuringyoursystem1: TMenuItem;
@@ -92,7 +90,6 @@ type
     CustomizingAvroKeyboard1: TMenuItem;
     BanglaTypingwithAvroPhonetic1: TMenuItem;
     BanglaTypingwithFixedKeyboardLayouts1: TMenuItem;
-    BanglaTypingwithAvroMouse1: TMenuItem;
     FrequentlyAskedQuestionsFAQ1: TMenuItem;
     N10: TMenuItem;
     CreatingEditingFixedKeyboardLayouts1: TMenuItem;
@@ -109,7 +106,6 @@ type
     AvroPhoneticEnglishtoBangla2: TMenuItem;
     N17: TMenuItem;
     Showactivekeyboardlayout2: TMenuItem;
-    AvroMouseClicknType3: TMenuItem;
     N18: TMenuItem;
     Ontheweb1: TMenuItem;
     CheckupdateforAvroKeyboard2: TMenuItem;
@@ -134,7 +130,6 @@ type
     CustomizingAvroKeyboard2: TMenuItem;
     BanglaTypingwithAvroPhonetic2: TMenuItem;
     BanglaTypingwithFixedKeyboardLayouts2: TMenuItem;
-    BanglaTypingwithAvroMouse2: TMenuItem;
     FrequentlyAskedQuestionsFAQ2: TMenuItem;
     N23: TMenuItem;
     CreatingEditingFixedKeyboardLayouts2: TMenuItem;
@@ -159,7 +154,6 @@ type
     RestoreAvroTopBar1: TMenuItem;
     N29: TMenuItem;
     Selectkeyboardlayout2: TMenuItem;
-    AvroMouseClicknType4: TMenuItem;
     Ontheweb2: TMenuItem;
     N30: TMenuItem;
     N31: TMenuItem;
@@ -188,7 +182,6 @@ type
     CustomizingAvroKeyboard3: TMenuItem;
     BanglaTypingwithAvroPhonetic3: TMenuItem;
     BanglaTypingwithFixedKeyboardLayouts3: TMenuItem;
-    BanglaTypingwithAvroMouse3: TMenuItem;
     FrequentlyAskedQuestionsFAQ3: TMenuItem;
     N36: TMenuItem;
     CreatingEditingFixedKeyboardLayouts3: TMenuItem;
@@ -225,7 +218,6 @@ type
     UnicodetoBijoytextconverter2: TMenuItem;
     KeyboardLayoutEditorBuildcustomlayouts2: TMenuItem;
     LayoutViewerShowactivekeyboardlayout2: TMenuItem;
-    AvroMouseClicknType5: TMenuItem;
     N48: TMenuItem;
     Options2: TMenuItem;
     FixedKeyboardLayout1: TMenuItem;
@@ -287,7 +279,6 @@ type
     procedure ogglekeyboardmode2Click(Sender: TObject);
     procedure Docktotop1Click(Sender: TObject);
     procedure Showactivekeyboardlayout1Click(Sender: TObject);
-    procedure AvroMouseClicknType2Click(Sender: TObject);
     procedure PortableAvroKeyboardontheweb1Click(Sender: TObject);
     procedure AvroKeyboardontheweb1Click(Sender: TObject);
     procedure wwwOmicronLabcom1Click(Sender: TObject);
@@ -305,7 +296,6 @@ type
     procedure CustomizingAvroKeyboard1Click(Sender: TObject);
     procedure BanglaTypingwithAvroPhonetic1Click(Sender: TObject);
     procedure BanglaTypingwithFixedKeyboardLayouts1Click(Sender: TObject);
-    procedure BanglaTypingwithAvroMouse1Click(Sender: TObject);
     procedure FrequentlyAskedQuestionsFAQ1Click(Sender: TObject);
     procedure CreatingEditingFixedKeyboardLayouts1Click(Sender: TObject);
     procedure Moredocumentsontheweb1Click(Sender: TObject);
@@ -389,6 +379,7 @@ type
       procedure RefreshSettings;
       procedure RestoreFromTray;
       procedure OpenDashboard;
+      procedure OpenDashboardPage(const PageIndex: Integer);
       procedure OpenVoiceTyping;
       procedure ToggleDirectVoiceDictation;
       procedure OpenHelpFile(const HelpID: Integer);
@@ -421,7 +412,6 @@ uses
   uWindowHandlers,
   uTopBar,
   uLayoutViewer,
-  ufrmAvroMouse,
   ufrmOptions,
   ufrmAboutSkinLayout,
   ufrmAbout,
@@ -501,20 +491,9 @@ begin
   Execute_Something('https://www.omicronlab.com/go.php?id=1');
 end;
 
-procedure TAvroMainForm1.AvroMouseClicknType2Click(Sender: TObject);
-begin
-  CheckCreateForm(TfrmAvroMouse, frmAvroMouse, 'frmAvroMouse');
-  frmAvroMouse.Show;
-end;
-
 procedure TAvroMainForm1.AvroPhoneticEnglishtoBangla3Click(Sender: TObject);
 begin
   KeyLayout.CurrentKeyboardLayout := 'avrophonetic*';
-end;
-
-procedure TAvroMainForm1.BanglaTypingwithAvroMouse1Click(Sender: TObject);
-begin
-  OpenHelpFile(28);
 end;
 
 procedure TAvroMainForm1.BanglaTypingwithAvroPhonetic1Click(Sender: TObject);
@@ -1215,12 +1194,6 @@ begin
       else
         Execute_Something('https://www.omicronlab.com/go.php?id=' + IntToStr(HelpID));
 
-    28:
-      if FileExists(ExtractFilePath(Application.ExeName) + 'Bangla Typing with Avro Mouse.pdf') then
-        Execute_Something(ExtractFilePath(Application.ExeName) + 'Bangla Typing with Avro Mouse.pdf')
-      else
-        Execute_Something('https://www.omicronlab.com/go.php?id=' + IntToStr(HelpID));
-
     29:
       if FileExists(ExtractFilePath(Application.ExeName) + 'faq.pdf') then
         Execute_Something(ExtractFilePath(Application.ExeName) + 'faq.pdf')
@@ -1635,13 +1608,18 @@ procedure TAvroMainForm1.InjectAvroXMenuItems;
     Menu.Items.Insert(0, MiDash);
   end;
 begin
-  AddPair(Popup_Main);
   AddPair(Popup_Tray);
 end;
 
 procedure TAvroMainForm1.OpenDashboard;
 begin
+  OpenDashboardPage(0);
+end;
+
+procedure TAvroMainForm1.OpenDashboardPage(const PageIndex: Integer);
+begin
   CheckCreateForm(TfrmAvroXMain, frmAvroXMain, 'frmAvroXMain');
+  frmAvroXMain.OpenPage(PageIndex);
   frmAvroXMain.Show;
   ForceForegroundWindow(frmAvroXMain.Handle);
 end;

@@ -287,22 +287,13 @@ object frmAvroXMain: TfrmAvroXMain
             TabOrder = 2
             OnClick = btnDashTopBarClick
           end
-          object btnDashAvroMouse: TButton
+          object btnDashSpellChecker: TButton
             Left = 370
             Top = 46
-            Width = 96
-            Height = 32
-            Caption = 'Avro Mouse'
-            TabOrder = 3
-            OnClick = btnDashAvroMouseClick
-          end
-          object btnDashSpellChecker: TButton
-            Left = 472
-            Top = 46
-            Width = 104
+            Width = 112
             Height = 32
             Caption = 'Spell Checker'
-            TabOrder = 4
+            TabOrder = 3
             OnClick = btnDashSpellCheckerClick
           end
         end
@@ -1254,15 +1245,6 @@ object frmAvroXMain: TfrmAvroXMain
             Caption = 'Unicode to Bijoy Converter'
             TabOrder = 1
             OnClick = btnToolUnicodeBijoyClick
-          end
-          object btnToolAvroMouse: TButton
-            Left = 408
-            Top = 48
-            Width = 172
-            Height = 34
-            Caption = 'Avro Mouse'
-            TabOrder = 2
-            OnClick = btnDashAvroMouseClick
           end
         end
         object cardSetBackup: TPanel
