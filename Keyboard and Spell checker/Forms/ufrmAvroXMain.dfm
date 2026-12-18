@@ -38,131 +38,47 @@ object frmAvroXMain: TfrmAvroXMain
       Align = alTop
       BevelOuter = bvNone
       TabOrder = 0
+      object imgBrandLogo: TImage
+        Left = 6
+        Top = 14
+        Width = 38
+        Height = 38
+        Center = True
+        Proportional = True
+      end
       object lblBrandTitle: TLabel
-        Left = 8
-        Top = 6
+        Left = 52
+        Top = 8
         Width = 84
         Height = 28
         Caption = 'AVRO X'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
-        Font.Height = -21
+        Font.Height = -20
         Font.Name = 'Segoe UI'
         Font.Style = [fsBold]
         ParentFont = False
       end
       object lblBrandTagline: TLabel
-        Left = 8
-        Top = 36
-        Width = 172
-        Height = 17
+        Left = 52
+        Top = 37
+        Width = 148
+        Height = 16
         Caption = 'Bangla Typing, Reimagined.'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clGrayText
-        Font.Height = -13
+        Font.Height = -11
         Font.Name = 'Segoe UI'
         Font.Style = []
         ParentFont = False
       end
     end
-    object navDashboard: TSpeedButton
-      Tag = 0
-      Left = 10
-      Top = 82
-      Width = 204
-      Height = 38
-      Align = alTop
-      AllowAllUp = False
-      GroupIndex = 1
-      Down = True
-      Caption = '  Dashboard'
-      Flat = True
-      OnClick = NavButtonClick
-    end
-    object navTyping: TSpeedButton
-      Tag = 1
-      Left = 10
-      Top = 120
-      Width = 204
-      Height = 38
-      Align = alTop
-      AllowAllUp = False
-      GroupIndex = 1
-      Caption = '  Typing'
-      Flat = True
-      OnClick = NavButtonClick
-    end
-    object navVoice: TSpeedButton
-      Tag = 2
-      Left = 10
-      Top = 158
-      Width = 204
-      Height = 38
-      Align = alTop
-      AllowAllUp = False
-      GroupIndex = 1
-      Caption = '  Voice Typing'
-      Flat = True
-      OnClick = NavButtonClick
-    end
-    object navLayouts: TSpeedButton
-      Tag = 3
-      Left = 10
-      Top = 196
-      Width = 204
-      Height = 38
-      Align = alTop
-      AllowAllUp = False
-      GroupIndex = 1
-      Caption = '  Keyboard Layouts'
-      Flat = True
-      OnClick = NavButtonClick
-    end
-    object navAppearance: TSpeedButton
-      Tag = 4
-      Left = 10
-      Top = 234
-      Width = 204
-      Height = 38
-      Align = alTop
-      AllowAllUp = False
-      GroupIndex = 1
-      Caption = '  Appearance'
-      Flat = True
-      OnClick = NavButtonClick
-    end
-    object navSettings: TSpeedButton
-      Tag = 5
-      Left = 10
-      Top = 272
-      Width = 204
-      Height = 38
-      Align = alTop
-      AllowAllUp = False
-      GroupIndex = 1
-      Caption = '  Settings'
-      Flat = True
-      OnClick = NavButtonClick
-    end
-    object navAbout: TSpeedButton
-      Tag = 6
-      Left = 10
-      Top = 310
-      Width = 204
-      Height = 38
-      Align = alTop
-      AllowAllUp = False
-      GroupIndex = 1
-      Caption = '  About'
-      Flat = True
-      OnClick = NavButtonClick
-    end
   end
   object pnlMainArea: TPanel
     Left = 224
     Top = 0
-    Width = 796
-    Height = 680
+    Width = 736
+    Height = 620
     Align = alClient
     BevelOuter = bvNone
     TabOrder = 1
@@ -170,7 +86,7 @@ object frmAvroXMain: TfrmAvroXMain
       Left = 0
       Top = 0
       Width = 736
-      Height = 62
+      Height = 64
       Align = alTop
       BevelOuter = bvNone
       TabOrder = 0
@@ -190,7 +106,7 @@ object frmAvroXMain: TfrmAvroXMain
       object lblPageDesc: TLabel
         Left = 20
         Top = 35
-        Width = 310
+        Width = 290
         Height = 17
         Anchors = [akLeft, akTop, akRight]
         AutoSize = False
@@ -204,9 +120,9 @@ object frmAvroXMain: TfrmAvroXMain
         ParentFont = False
       end
       object btnTopModeToggle: TButton
-        Left = 348
+        Left = 326
         Top = 16
-        Width = 104
+        Width = 102
         Height = 30
         Anchors = [akTop, akRight]
         Caption = 'Mode: English'
@@ -214,7 +130,7 @@ object frmAvroXMain: TfrmAvroXMain
         OnClick = btnTopModeToggleClick
       end
       object btnTopVoice: TButton
-        Left = 458
+        Left = 434
         Top = 16
         Width = 96
         Height = 30
@@ -224,17 +140,17 @@ object frmAvroXMain: TfrmAvroXMain
         OnClick = btnTopVoiceClick
       end
       object btnTopTheme: TButton
-        Left = 560
+        Left = 536
         Top = 16
-        Width = 76
+        Width = 94
         Height = 30
         Anchors = [akTop, akRight]
-        Caption = 'Theme'
+        Caption = 'Next Theme'
         TabOrder = 2
         OnClick = btnTopThemeClick
       end
       object btnTopMinimizeTray: TButton
-        Left = 642
+        Left = 636
         Top = 16
         Width = 80
         Height = 30
@@ -246,9 +162,9 @@ object frmAvroXMain: TfrmAvroXMain
     end
     object sbContent: TScrollBox
       Left = 0
-      Top = 62
-      Width = 796
-      Height = 618
+      Top = 64
+      Width = 736
+      Height = 556
       Align = alClient
       BorderStyle = bsNone
       Padding.Left = 20
@@ -345,44 +261,44 @@ object frmAvroXMain: TfrmAvroXMain
           object btnDashToggleMode: TButton
             Left = 18
             Top = 48
-            Width = 138
-            Height = 36
-            Caption = 'Toggle Bangla / EN'
+            Width = 122
+            Height = 34
+            Caption = 'Bangla / EN'
             TabOrder = 0
             OnClick = btnTopModeToggleClick
           end
           object btnDashVoicePanel: TButton
-            Left = 164
+            Left = 146
             Top = 48
-            Width = 138
-            Height = 36
-            Caption = 'Open Voice Typing'
+            Width = 126
+            Height = 34
+            Caption = 'Voice Panel'
             TabOrder = 1
             OnClick = btnTopVoiceClick
           end
           object btnDashTopBar: TButton
-            Left = 310
+            Left = 278
             Top = 48
-            Width = 146
-            Height = 36
-            Caption = 'Show Floating TopBar'
+            Width = 136
+            Height = 34
+            Caption = 'Floating TopBar'
             TabOrder = 2
             OnClick = btnDashTopBarClick
           end
           object btnDashAvroMouse: TButton
-            Left = 464
+            Left = 420
             Top = 48
-            Width = 118
-            Height = 36
+            Width = 104
+            Height = 34
             Caption = 'Avro Mouse'
             TabOrder = 3
             OnClick = btnDashAvroMouseClick
           end
           object btnDashSpellChecker: TButton
-            Left = 590
+            Left = 530
             Top = 48
-            Width = 128
-            Height = 36
+            Width = 110
+            Height = 34
             Caption = 'Spell Checker'
             TabOrder = 4
             OnClick = btnDashSpellCheckerClick
@@ -1455,7 +1371,7 @@ object frmAvroXMain: TfrmAvroXMain
         Left = 20
         Top = 16
         Width = 740
-        Height = 420
+        Height = 260
         Align = alTop
         BevelOuter = bvNone
         Visible = False
@@ -1464,14 +1380,22 @@ object frmAvroXMain: TfrmAvroXMain
           Left = 0
           Top = 0
           Width = 740
-          Height = 190
+          Height = 232
           Align = alTop
           BevelOuter = bvNone
           TabOrder = 0
-          object lblAboutTitle: TLabel
+          object imgAboutLogo: TImage
             Left = 18
+            Top = 18
+            Width = 64
+            Height = 64
+            Center = True
+            Proportional = True
+          end
+          object lblAboutTitle: TLabel
+            Left = 96
             Top = 16
-            Width = 300
+            Width = 420
             Height = 28
             Caption = 'AVRO X - Bangla Typing, Reimagined.'
             Font.Charset = DEFAULT_CHARSET
@@ -1482,100 +1406,67 @@ object frmAvroXMain: TfrmAvroXMain
             ParentFont = False
           end
           object lblAboutVersion: TLabel
-            Left = 18
-            Top = 50
-            Width = 560
+            Left = 96
+            Top = 48
+            Width = 610
             Height = 19
             Caption = 'Version'
           end
-          object lblAboutDesc: TLabel
-            Left = 18
-            Top = 76
-            Width = 696
-            Height = 48
-            AutoSize = False
-            Caption = 'Built directly upon OmicronLab''s Avro Keyboard open-source typing engine (MPL 2.0), preserving phonetic and fixed-layout Bangla input while adding Fluent / Liquid Glass UI and Bangla/English voice typing.'
-            WordWrap = True
-          end
-          object btnAboutCheckUpdate: TButton
-            Left = 18
-            Top = 136
-            Width = 172
-            Height = 34
-            Caption = 'Check for Updates'
-            TabOrder = 0
-            OnClick = btnAboutCheckUpdateClick
-          end
-          object btnAboutGitHub: TButton
-            Left = 200
-            Top = 136
-            Width = 172
-            Height = 34
-            Caption = 'Avro X Repository'
-            TabOrder = 1
-            OnClick = btnAboutGitHubClick
-          end
-        end
-        object cardAboutHelp: TPanel
-          Left = 0
-          Top = 204
-          Width = 740
-          Height = 112
-          Align = alTop
-          BevelOuter = bvNone
-          TabOrder = 1
-          object lblAboutHelpTitle: TLabel
-            Left = 18
-            Top = 14
-            Width = 220
-            Height = 20
-            Caption = 'Documentation & Guides'
+          object lblAboutDev: TLabel
+            Left = 96
+            Top = 72
+            Width = 610
+            Height = 19
+            Caption = 'Developer: Mahatab Hossen Sudip | Base: OmicronLab Avro Keyboard (MPL-2.0)'
             Font.Charset = DEFAULT_CHARSET
             Font.Color = clWindowText
-            Font.Height = -15
+            Font.Height = -13
             Font.Name = 'Segoe UI'
             Font.Style = [fsBold]
             ParentFont = False
           end
-          object btnHelpBeforeStart: TButton
-            Tag = 23
+          object lblAboutUpdateStatus: TLabel
             Left = 18
-            Top = 48
-            Width = 158
-            Height = 34
-            Caption = 'Before You Start'
+            Top = 114
+            Width = 700
+            Height = 20
+            Caption = 'Update status: Ready'
+          end
+          object btnAboutCheckUpdate: TButton
+            Left = 18
+            Top = 152
+            Width = 150
+            Height = 32
+            Caption = 'Check for Updates'
             TabOrder = 0
-            OnClick = HelpButtonClick
+            OnClick = btnAboutCheckUpdateClick
           end
-          object btnHelpOverview: TButton
-            Tag = 24
-            Left = 184
-            Top = 48
-            Width = 140
-            Height = 34
-            Caption = 'Overview'
+          object btnAboutReleases: TButton
+            Left = 176
+            Top = 152
+            Width = 128
+            Height = 32
+            Caption = 'Releases'
             TabOrder = 1
-            OnClick = HelpButtonClick
+            OnClick = btnAboutReleasesClick
           end
-          object btnHelpPhonetic: TButton
-            Tag = 26
-            Left = 332
-            Top = 48
-            Width = 166
-            Height = 34
-            Caption = 'Avro Phonetic Guide'
+          object btnAboutGitHub: TButton
+            Left = 312
+            Top = 152
+            Width = 128
+            Height = 32
+            Caption = 'GitHub'
             TabOrder = 2
-            OnClick = HelpButtonClick
+            OnClick = btnAboutDevGitHubClick
           end
-          object btnHelpFixed: TButton
-            Tag = 27
-            Left = 506
-            Top = 48
-            Width = 176
-            Height = 34
-            Caption = 'Fixed Layouts Guide'
+          object btnAboutPortfolio: TButton
+            Left = 448
+            Top = 152
+            Width = 128
+            Height = 32
+            Caption = 'Portfolio'
             TabOrder = 3
-            OnClick = HelpButtonClick
+            OnClick = btnAboutPortfolioClick
           end
         end
       end

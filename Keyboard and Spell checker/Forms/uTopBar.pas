@@ -159,6 +159,17 @@ type
       ButtonHelp_TranparentValue:       Integer;
       ButtonMinimize_TranparentValue:   Integer;
 
+      // Avro X Modern 4-control floating bar (Logo, Language, Voice, Settings)
+      FBtnLogo:     TPaintBox;
+      FBtnLang:     TPaintBox;
+      FBtnVoice:    TPaintBox;
+      FBtnSettings: TPaintBox;
+      FHoverTag:    Integer;
+      FDownTag:     Integer;
+      FVoiceTimer:  TTimer;
+      FVoiceBlinkOn: Boolean;
+      FVoicePopup:  TPopupMenu;
+
       procedure AppIcon_DrawState;
       procedure ButtonMode_DrawState;
       procedure ButtonLayoutDown_DrawState;
@@ -191,6 +202,21 @@ type
 
       procedure WMDROPFILES(var msg: TWMDropFiles); message WM_DROPFILES;
       procedure WMDpiChanged(var Message: TWMDpi); message WM_DPICHANGED;
+      procedure WMMouseActivate(var Message: TWMMouseActivate); message WM_MOUSEACTIVATE;
+
+      procedure TopBarThemeChanged;
+      procedure HideLegacyControls;
+      procedure LayoutModernBar;
+      procedure BarBtnPaint(Sender: TObject);
+      procedure BarBtnMouseEnter(Sender: TObject);
+      procedure BarBtnMouseLeave(Sender: TObject);
+      procedure BarBtnMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+      procedure BarBtnMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+      procedure VoiceTimerTick(Sender: TObject);
+      procedure BuildVoiceQuickMenu;
+      procedure VoiceQuickBanglaClick(Sender: TObject);
+      procedure VoiceQuickEnglishClick(Sender: TObject);
+      procedure VoiceQuickPanelClick(Sender: TObject);
 
     public
       { Public declarations }
@@ -238,8 +264,11 @@ type
       procedure ApplySkin;
       procedure SetButtonModeState(ST: ButtonState);
       procedure InitHints;
+      procedure LayoutVoiceButton;
+      procedure InvalidateVoiceButton;
     protected
       procedure CreateParams(var Params: TCreateParams); override;
+      procedure Paint; override;
 
   end;
 
@@ -257,66 +286,43 @@ uses
   uRegistrySettings,
   uWindowHandlers,
   KeyboardLayoutLoader,
-  DebugLog;
+  DebugLog,
+  uDesignTokens,
+  uAvroTheme,
+  uAvroXLogo,
+  uVoiceInterfaces,
+  uVoiceManager;
 
 { =============================================================================== }
 
-// We are using PerMonitorv2 in the manifest.
-// TopBar uses skin, so scale=false is set,
-// however, windows still automatically scale the form size.
-// This prevents scaling by windows (outside Delphi VCL)
-//
-// In future, the skin rendering should be adjusted with scale. Skin scaling doesn't work now.
 procedure TTopBar.WMDpiChanged(var Message: TWMDpi);
 var
   NewRect: TRect;
 begin
-  NewRect := message.ScaledRect^;
-
-  // Reposition window without resizing
-  SetWindowPos(Handle, 0, NewRect.Left, NewRect.Top, Width, // Keep current width
-    Height,                                                 // Keep current height
+  inherited;
+  NewRect := Message.ScaledRect^;
+  SetWindowPos(Handle, 0, NewRect.Left, NewRect.Top, 0, 0,
     SWP_NOZORDER or SWP_NOACTIVATE or SWP_NOSIZE);
+  LayoutModernBar;
 end;
 
 { =============================================================================== }
 
 procedure TTopBar.ApplySkin;
 begin
-  if LowerCase(PrevSkin) = LowerCase(InterfaceSkin) then
-    exit;
-
-  if LowerCase(InterfaceSkin) = 'internalskin*' then
-    LoadSkin('internalskin*')
-  else
-  begin
-    if LoadSkin(GetAvroDataDir + 'Skin\' + InterfaceSkin + '.avroskin') = False then
-    begin
-      Application.MessageBox(PChar('Error loading' + GetAvroDataDir + 'Skin\' + InterfaceSkin + '.avroskin' + #10 + '' + #10 +
-            'Skin switched back to Default one.'), 'Avro Keyboard', MB_OK + MB_ICONHAND + MB_DEFBUTTON1 + MB_APPLMODAL);
-      InterfaceSkin := 'internalskin*';
-      LoadSkin('internalskin*');
-    end;
-  end;
   PrevSkin := InterfaceSkin;
-
-  ImgAppIcon.Picture.Bitmap.Assign(BMP_AppIcon);
-  ImgButtonMode.Picture.Bitmap.Assign(BMP_ButtonModeE);
-  ImgButtonLayoutDown.Picture.Bitmap.Assign(BMP_ButtonLayoutDown);
-  ImgButtonLayout.Picture.Bitmap.Assign(BMP_ButtonLayout);
-  ImgButtonMouse.Picture.Bitmap.Assign(BMP_ButtonMouse);
-  ImgButtonTools.Picture.Bitmap.Assign(BMP_ButtonTools);
-  ImgButtonWWW.Picture.Bitmap.Assign(BMP_ButtonWWW);
-  ImgButtonHelp.Picture.Bitmap.Assign(BMP_ButtonHelp);
-  ImgButtonMinimize.Picture.Bitmap.Assign(BMP_ButtonMinimize);
-
+  HideLegacyControls;
+  if HandleAllocated then
+    SetWindowRgn(Handle, 0, True);
+  LayoutModernBar;
+  TopBarThemeChanged;
 end;
 
 { =============================================================================== }
 
 procedure TTopBar.FormClose(Sender: TObject; var Action: TCloseAction);
 begin
-
+  AvroTheme.UnregisterListener(TopBarThemeChanged);
   SaveUISettings;
 
   BMP_AppIcon.Free;
@@ -427,6 +433,66 @@ begin
 
   Self.Top := 0;
   HintTimer.Enabled := True;
+
+  FHoverTag := 0;
+  FDownTag := 0;
+  FVoiceBlinkOn := False;
+
+  FBtnLogo := TPaintBox.Create(Self);
+  FBtnLogo.Parent := Self;
+  FBtnLogo.Tag := 1;
+  FBtnLogo.Cursor := crSizeAll;
+  FBtnLogo.ShowHint := True;
+  FBtnLogo.OnPaint := BarBtnPaint;
+  FBtnLogo.OnMouseEnter := BarBtnMouseEnter;
+  FBtnLogo.OnMouseLeave := BarBtnMouseLeave;
+  FBtnLogo.OnMouseDown := BarBtnMouseDown;
+  FBtnLogo.OnMouseUp := BarBtnMouseUp;
+
+  FBtnLang := TPaintBox.Create(Self);
+  FBtnLang.Parent := Self;
+  FBtnLang.Tag := 2;
+  FBtnLang.Cursor := crHandPoint;
+  FBtnLang.ShowHint := True;
+  FBtnLang.OnPaint := BarBtnPaint;
+  FBtnLang.OnMouseEnter := BarBtnMouseEnter;
+  FBtnLang.OnMouseLeave := BarBtnMouseLeave;
+  FBtnLang.OnMouseDown := BarBtnMouseDown;
+  FBtnLang.OnMouseUp := BarBtnMouseUp;
+
+  FBtnVoice := TPaintBox.Create(Self);
+  FBtnVoice.Parent := Self;
+  FBtnVoice.Tag := 3;
+  FBtnVoice.Cursor := crHandPoint;
+  FBtnVoice.ShowHint := True;
+  FBtnVoice.OnPaint := BarBtnPaint;
+  FBtnVoice.OnMouseEnter := BarBtnMouseEnter;
+  FBtnVoice.OnMouseLeave := BarBtnMouseLeave;
+  FBtnVoice.OnMouseDown := BarBtnMouseDown;
+  FBtnVoice.OnMouseUp := BarBtnMouseUp;
+
+  FBtnSettings := TPaintBox.Create(Self);
+  FBtnSettings.Parent := Self;
+  FBtnSettings.Tag := 4;
+  FBtnSettings.Cursor := crHandPoint;
+  FBtnSettings.ShowHint := True;
+  FBtnSettings.OnPaint := BarBtnPaint;
+  FBtnSettings.OnMouseEnter := BarBtnMouseEnter;
+  FBtnSettings.OnMouseLeave := BarBtnMouseLeave;
+  FBtnSettings.OnMouseDown := BarBtnMouseDown;
+  FBtnSettings.OnMouseUp := BarBtnMouseUp;
+
+  FVoiceTimer := TTimer.Create(Self);
+  FVoiceTimer.Interval := 450;
+  FVoiceTimer.OnTimer := VoiceTimerTick;
+  FVoiceTimer.Enabled := True;
+
+  BuildVoiceQuickMenu;
+  HideLegacyControls;
+  InitHints;
+  LayoutModernBar;
+  AvroTheme.RegisterListener(TopBarThemeChanged);
+  TopBarThemeChanged;
 end;
 
 procedure TTopBar.FormHide(Sender: TObject);
@@ -443,13 +509,23 @@ begin
 end;
 
 procedure TTopBar.FormShow(Sender: TObject);
+var
+  WA: TRect;
 begin
   ApplySkin;
+  InitHints;
 
   TransparencyTimer.Enabled := True;
 
-  if (Left + Width > Screen.Width) or (Left < 0) then
-    Left := Screen.Width - Width - 250;
+  WA := Screen.WorkAreaRect;
+  if Left < WA.Left then
+    Left := WA.Left
+  else if Left + Width > WA.Right then
+    Left := WA.Right - Width - 24;
+  if Top < WA.Top then
+    Top := WA.Top
+  else if Top + Height > WA.Bottom then
+    Top := WA.Bottom - Height;
 
   Application.ProcessMessages;
   SaveUISettings;
@@ -460,12 +536,12 @@ end;
 procedure TTopBar.HintTimerTimer(Sender: TObject);
 begin
   HintTimer.Enabled := False;
-  if Self.Visible then
+  if Self.Visible and Assigned(FBtnLang) then
   begin
     if StrToInt(TopHintShowTimes) < NumberOfVisibleHints then
     begin
       BalloonHint1.Title := 'Click here to start Bangla typing' + #13 + 'or Press ' + ModeSwitchKey;
-      BalloonHint1.ShowHint(ImgButtonMode);
+      BalloonHint1.ShowHint(FBtnLang);
       TopHintShowTimes := IntToStr(StrToInt(TopHintShowTimes) + 1);
     end;
   end;
@@ -612,22 +688,449 @@ begin
 end;
 
 procedure TTopBar.InitHints;
+var
+  LangStr, StateStr: string;
 begin
-  ImgAppIcon.Hint := 'Drag to move TopBar.' + #13 + 'Click for menu.';
-  ImgButtonMode.Hint := 'Click to start typing Bangla' + #13 + 'or Press ' + ModeSwitchKey + '.';
-  ImgButtonLayoutDown.Hint := 'Select your Bangla keyboard layout.';
-  ImgButtonLayout.Hint := 'View current keyboard layout with Layout Viewer.';
-  ImgButtonMouse.Hint := 'Click and type Bangla with Avro Mouse (onscreen Bangla keyboard).';
-  ImgButtonTools.Hint := 'Tools and settings.';
-  ImgButtonWWW.Hint := 'Check for update or visit OmicronLab';
-  ImgButtonHelp.Hint := 'Help menu';
-  ImgButtonMinimize.Hint := 'Minimize or exit Avro Keyboard';
+  if SameText(VoiceLanguage, 'en-US') then
+    LangStr := 'English (en-US)'
+  else
+    LangStr := 'Bangla (bn-BD)';
+
+  if VoiceManager.State in [vssListening, vssProcessing] then
+    StateStr := 'Listening... Click to stop'
+  else
+    StateStr := 'Click to start dictating into active area (' + LangStr + ')';
+
+  if Assigned(FBtnLogo) then
+    FBtnLogo.Hint := 'Drag to move toolbar | Click for Avro X menu';
+  if Assigned(FBtnLang) then
+    FBtnLang.Hint := 'Switch Bangla / English (' + ModeSwitchKey + ') | Right-click for Layouts';
+  if Assigned(FBtnVoice) then
+    FBtnVoice.Hint := 'Voice Typing (' + VoiceLauncherKey + ') - ' + StateStr;
+  if Assigned(FBtnSettings) then
+    FBtnSettings.Hint := 'Open Avro X Dashboard & Settings | Right-click for Tools';
+end;
+
+procedure TTopBar.HideLegacyControls;
+begin
+  ImgMain.Visible := False;
+  ImgAppIcon.Visible := False;
+  ImgButtonMode.Visible := False;
+  ImgButtonLayoutDown.Visible := False;
+  ImgButtonLayout.Visible := False;
+  ImgButtonMouse.Visible := False;
+  ImgButtonTools.Visible := False;
+  ImgButtonWWW.Visible := False;
+  ImgButtonHelp.Visible := False;
+  ImgButtonMinimize.Visible := False;
+
+  TmrAppIcon.Enabled := False;
+  TmrButtonMode.Enabled := False;
+  TmrButtonLayout.Enabled := False;
+  TmrButtonLayoutDown.Enabled := False;
+  TmrButtonMouse.Enabled := False;
+  TmrButtonTools.Enabled := False;
+  TmrButtonWWW.Enabled := False;
+  TmrButtonHelp.Enabled := False;
+  TmrButtonMinimize.Enabled := False;
+end;
+
+procedure TTopBar.TopBarThemeChanged;
+begin
+  AvroTheme.ApplyFormChrome(Self, True);
+  Self.AlphaBlend := True;
+  if Assigned(FBtnLogo) then FBtnLogo.Invalidate;
+  if Assigned(FBtnLang) then FBtnLang.Invalidate;
+  if Assigned(FBtnVoice) then FBtnVoice.Invalidate;
+  if Assigned(FBtnSettings) then FBtnSettings.Invalidate;
+  Invalidate;
+end;
+
+procedure TTopBar.Paint;
+var
+  P: TAvroThemePalette;
+  FillCol, BorderCol: TColor;
+begin
+  P := AvroTheme.Palette;
+  if P.UseGradient then
+    FillCol := BlendColors(P.WindowBg, P.GradientStart, 0.14)
+  else
+    FillCol := P.WindowBg;
+  BorderCol := P.BorderHighlight;
+
+  Canvas.Brush.Color := P.WindowBg;
+  Canvas.FillRect(ClientRect);
+  DrawRoundedPill(Canvas, ClientRect, FillCol, BorderCol, 9.0);
+end;
+
+procedure TTopBar.LayoutModernBar;
+var
+  Pad, Gap, TopY, BtnH, LogoW, LangW, ToolW, X, FormH: Integer;
+  ShowVoice: Boolean;
+begin
+  if (not Assigned(FBtnLogo)) or (not Assigned(FBtnLang)) or
+     (not Assigned(FBtnVoice)) or (not Assigned(FBtnSettings)) then
+    Exit;
+
+  HideLegacyControls;
+
+  Pad := MulDiv(6, CurrentPPI, 96);
+  Gap := MulDiv(4, CurrentPPI, 96);
+  BtnH := MulDiv(28, CurrentPPI, 96);
+  FormH := MulDiv(38, CurrentPPI, 96);
+  TopY := (FormH - BtnH) div 2;
+
+  LogoW := MulDiv(30, CurrentPPI, 96);
+  LangW := MulDiv(52, CurrentPPI, 96);
+  ToolW := MulDiv(30, CurrentPPI, 96);
+  ShowVoice := UpperCase(TopBarVoiceIcon) <> 'NO';
+
+  X := Pad;
+  FBtnLogo.SetBounds(X, TopY, LogoW, BtnH);
+  FBtnLogo.Visible := True;
+  FBtnLogo.BringToFront;
+  Inc(X, LogoW + Gap);
+
+  FBtnLang.SetBounds(X, TopY, LangW, BtnH);
+  FBtnLang.Visible := True;
+  FBtnLang.BringToFront;
+  Inc(X, LangW + Gap);
+
+  FBtnVoice.Visible := ShowVoice;
+  if ShowVoice then
+  begin
+    FBtnVoice.SetBounds(X, TopY, ToolW, BtnH);
+    FBtnVoice.BringToFront;
+    Inc(X, ToolW + Gap);
+  end;
+
+  FBtnSettings.SetBounds(X, TopY, ToolW, BtnH);
+  FBtnSettings.Visible := True;
+  FBtnSettings.BringToFront;
+  Inc(X, ToolW + Pad);
+
+  Self.ClientWidth := X;
+  Self.ClientHeight := FormH;
+  Invalidate;
+end;
+
+procedure TTopBar.LayoutVoiceButton;
+begin
+  LayoutModernBar;
+end;
+
+procedure TTopBar.InvalidateVoiceButton;
+begin
+  InitHints;
+  if Assigned(FBtnVoice) then
+    FBtnVoice.Invalidate;
+end;
+
+procedure TTopBar.BarBtnPaint(Sender: TObject);
+var
+  PB: TPaintBox;
+  C: TCanvas;
+  R, InnerR, TextR: TRect;
+  P: TAvroThemePalette;
+  TagIdx, PadPx: Integer;
+  IsHover, IsDown, IsBangla, IsListening, IsErr: Boolean;
+  FillCol, BorderCol, InkCol, DotCol: TColor;
+  LblTxt: string;
+begin
+  if not (Sender is TPaintBox) then
+    Exit;
+  PB := TPaintBox(Sender);
+  C := PB.Canvas;
+  R := PB.ClientRect;
+  TagIdx := PB.Tag;
+  P := AvroTheme.Palette;
+
+  IsHover := FHoverTag = TagIdx;
+  IsDown := FDownTag = TagIdx;
+
+  // Parent bar fill
+  if P.UseGradient then
+    C.Brush.Color := BlendColors(P.WindowBg, P.GradientStart, 0.14)
+  else
+    C.Brush.Color := P.WindowBg;
+  C.FillRect(R);
+
+  case TagIdx of
+    1: // Logo (original Avro icon)
+      begin
+        if IsDown or IsHover then
+          DrawRoundedPill(C, R, P.AccentSoftBg, clNone, 6.0);
+        PadPx := MulDiv(4, CurrentPPI, 96);
+        InnerR := Rect(R.Left + PadPx, R.Top + MulDiv(3, CurrentPPI, 96),
+          R.Right - PadPx, R.Bottom - MulDiv(3, CurrentPPI, 96));
+        DrawAvroXLogo(C, InnerR);
+      end;
+
+    2: // Language Switch (EN / Bangla pill)
+      begin
+        IsBangla := ButtonMode_State = State2;
+        if IsBangla then
+        begin
+          if IsDown then
+            FillCol := P.AccentHover
+          else if IsHover then
+            FillCol := AdjustColorBrightness(P.Accent, 14)
+          else
+            FillCol := P.Accent;
+          BorderCol := P.Accent;
+          InkCol := P.AccentText;
+          LblTxt := #$09AC#$09BE#$0982;
+        end
+        else
+        begin
+          if IsDown then
+            FillCol := P.AccentSoftBg
+          else if IsHover then
+            FillCol := P.CardHoverBg
+          else
+            FillCol := P.CardBg;
+          BorderCol := P.BorderSubtle;
+          InkCol := P.TextPrimary;
+          LblTxt := 'EN';
+        end;
+
+        DrawRoundedPill(C, R, FillCol, BorderCol, 6.0);
+
+        C.Brush.Style := bsClear;
+        C.Font.Name := ResolveFontFamily;
+        C.Font.Height := -MulDiv(12, CurrentPPI, 96);
+        C.Font.Style := [fsBold];
+        C.Font.Color := InkCol;
+        TextR := R;
+        DrawText(C.Handle, PChar(LblTxt), Length(LblTxt), TextR, DT_CENTER or DT_VCENTER or DT_SINGLELINE);
+      end;
+
+    3: // Voice Typing toggle button
+      begin
+        IsListening := VoiceManager.State in [vssListening, vssProcessing];
+        IsErr := VoiceManager.State = vssError;
+
+        if IsDown or IsListening then
+          FillCol := P.AccentSoftBg
+        else if IsHover then
+          FillCol := P.CardHoverBg
+        else
+          FillCol := clNone;
+
+        if FillCol <> clNone then
+          DrawRoundedPill(C, R, FillCol, clNone, 6.0);
+
+        if IsListening then
+          InkCol := P.StatusSuccess
+        else if IsErr then
+          InkCol := P.StatusError
+        else
+          InkCol := P.TextPrimary;
+
+        if IsListening and FVoiceBlinkOn then
+          DotCol := P.StatusError
+        else if IsErr then
+          DotCol := P.StatusWarning
+        else
+          DotCol := P.StatusSuccess;
+
+        DrawVectorMicIcon(C, R, InkCol, IsListening or IsErr, DotCol);
+      end;
+
+    4: // Settings gear button
+      begin
+        if IsDown then
+          DrawRoundedPill(C, R, P.AccentSoftBg, clNone, 6.0)
+        else if IsHover then
+          DrawRoundedPill(C, R, P.CardHoverBg, clNone, 6.0);
+
+        DrawVectorGearIcon(C, R, P.TextPrimary);
+      end;
+  end;
+end;
+
+procedure TTopBar.BarBtnMouseEnter(Sender: TObject);
+begin
+  if Sender is TPaintBox then
+  begin
+    FHoverTag := TPaintBox(Sender).Tag;
+    TPaintBox(Sender).Invalidate;
+  end;
+end;
+
+procedure TTopBar.BarBtnMouseLeave(Sender: TObject);
+begin
+  if (Sender is TPaintBox) and (FHoverTag = TPaintBox(Sender).Tag) then
+  begin
+    FHoverTag := 0;
+    FDownTag := 0;
+    TPaintBox(Sender).Invalidate;
+  end;
+end;
+
+procedure TTopBar.BarBtnMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  PB: TPaintBox;
+  MeTop, MeLeft: Integer;
+  WA: TRect;
+begin
+  if not (Sender is TPaintBox) then
+    Exit;
+  PB := TPaintBox(Sender);
+
+  if (PB.Tag = 1) and (Button = mbLeft) then
+  begin
+    FDownTag := 1;
+    PB.Invalidate;
+    MeTop := Self.Top;
+    MeLeft := Self.Left;
+
+    ReleaseCapture;
+    SendMessage(Self.Handle, WM_SYSCOMMAND, $F012, 0);
+
+    FDownTag := 0;
+    PB.Invalidate;
+
+    WA := Screen.WorkAreaRect;
+    if Self.Top < WA.Top then
+      Self.Top := WA.Top
+    else if Self.Top + Self.Height > WA.Bottom then
+      Self.Top := WA.Bottom - Self.Height;
+    if Self.Left < WA.Left then
+      Self.Left := WA.Left
+    else if Self.Left + Self.Width > WA.Right then
+      Self.Left := WA.Right - Self.Width;
+
+    if (MeTop <> Self.Top) or (MeLeft <> Self.Left) then
+      SaveUISettings
+    else
+      AvroMainForm1.Popup_Main.Popup(Left + PB.Left, Top + PB.Top + PB.Height + 2);
+    Exit;
+  end;
+
+  if Button = mbLeft then
+  begin
+    FDownTag := PB.Tag;
+    PB.Invalidate;
+  end;
+end;
+
+procedure TTopBar.BarBtnMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  PB: TPaintBox;
+  PopPt: TPoint;
+begin
+  if not (Sender is TPaintBox) then
+    Exit;
+  PB := TPaintBox(Sender);
+  FDownTag := 0;
+  PB.Invalidate;
+
+  PopPt := Point(Left + PB.Left, Top + PB.Top + PB.Height + 2);
+
+  case PB.Tag of
+    1: // Logo
+      if Button <> mbLeft then
+        AvroMainForm1.Popup_Main.Popup(PopPt.X, PopPt.Y);
+
+    2: // Language Switch
+      if Button = mbLeft then
+        AvroMainForm1.ToggleMode
+      else
+        AvroMainForm1.Popup_LayoutList.Popup(PopPt.X, PopPt.Y);
+
+    3: // Voice Typing (Direct toggle into focused area, NO popup!)
+      if Button = mbLeft then
+        AvroMainForm1.ToggleDirectVoiceDictation
+      else if Assigned(FVoicePopup) then
+      begin
+        BuildVoiceQuickMenu;
+        FVoicePopup.Popup(PopPt.X, PopPt.Y);
+      end;
+
+    4: // Settings
+      if Button = mbLeft then
+        AvroMainForm1.OpenDashboard
+      else
+        AvroMainForm1.Popup_Tools.Popup(PopPt.X, PopPt.Y);
+  end;
+end;
+
+procedure TTopBar.BuildVoiceQuickMenu;
+var
+  MiBN, MiEN, MiSep, MiPanel: TMenuItem;
+begin
+  if FVoicePopup = nil then
+    FVoicePopup := TPopupMenu.Create(Self);
+  FVoicePopup.Items.Clear;
+
+  MiBN := TMenuItem.Create(FVoicePopup);
+  MiBN.Caption := 'Voice Language: Bangla (bn-BD)';
+  MiBN.Checked := not SameText(VoiceLanguage, 'en-US');
+  MiBN.OnClick := VoiceQuickBanglaClick;
+  FVoicePopup.Items.Add(MiBN);
+
+  MiEN := TMenuItem.Create(FVoicePopup);
+  MiEN.Caption := 'Voice Language: English (en-US)';
+  MiEN.Checked := SameText(VoiceLanguage, 'en-US');
+  MiEN.OnClick := VoiceQuickEnglishClick;
+  FVoicePopup.Items.Add(MiEN);
+
+  MiSep := TMenuItem.Create(FVoicePopup);
+  MiSep.Caption := '-';
+  FVoicePopup.Items.Add(MiSep);
+
+  MiPanel := TMenuItem.Create(FVoicePopup);
+  MiPanel.Caption := 'Open Expanded Voice Panel...';
+  MiPanel.OnClick := VoiceQuickPanelClick;
+  FVoicePopup.Items.Add(MiPanel);
+end;
+
+procedure TTopBar.VoiceQuickBanglaClick(Sender: TObject);
+begin
+  VoiceLanguage := 'bn-BD';
+  SaveSettings;
+  InvalidateVoiceButton;
+end;
+
+procedure TTopBar.VoiceQuickEnglishClick(Sender: TObject);
+begin
+  VoiceLanguage := 'en-US';
+  SaveSettings;
+  InvalidateVoiceButton;
+end;
+
+procedure TTopBar.VoiceQuickPanelClick(Sender: TObject);
+begin
+  AvroMainForm1.OpenVoiceTyping;
+end;
+
+procedure TTopBar.VoiceTimerTick(Sender: TObject);
+begin
+  if (not Visible) or (not Assigned(FBtnVoice)) then
+    Exit;
+  if VoiceManager.State in [vssListening, vssProcessing] then
+  begin
+    FVoiceBlinkOn := not FVoiceBlinkOn;
+    FBtnVoice.Invalidate;
+  end
+  else if FVoiceBlinkOn then
+  begin
+    FVoiceBlinkOn := False;
+    FBtnVoice.Invalidate;
+  end;
+end;
+
+procedure TTopBar.WMMouseActivate(var Message: TWMMouseActivate);
+begin
+  Message.Result := MA_NOACTIVATE;
 end;
 
 procedure TTopBar.SetButtonModeState(ST: ButtonState);
 begin
   ButtonMode_State := ST;
-  ButtonMode_DrawState;
+  if Assigned(FBtnLang) then
+    FBtnLang.Invalidate;
 end;
 {$HINTS Off}
 
@@ -1201,7 +1704,7 @@ end;
 procedure TTopBar.CreateParams(var Params: TCreateParams);
 begin
   inherited CreateParams(Params);
-  Params.ExStyle := Params.ExStyle or WS_EX_TOPMOST;
+  Params.ExStyle := Params.ExStyle or WS_EX_TOPMOST or WS_EX_NOACTIVATE;
   Params.ExStyle := Params.ExStyle or WS_EX_TOOLWINDOW and not WS_EX_APPWINDOW;
   Params.WndParent := GetDesktopwindow;
 end;

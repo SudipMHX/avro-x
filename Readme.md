@@ -1,13 +1,20 @@
-# Avro Keyboard
+# Avro X
 
-Unicode compliant open source Bangla typing software (IME).
-Visit: [https://www.omicronlab.com](https://www.omicronlab.com "OmicronLab") for latest version.
+**Bangla Typing, Reimagined.**
+
+Modernized native Windows Desktop evolution of [mugli/Avro-Keyboard](https://github.com/mugli/Avro-Keyboard) (MPL 2.0), developed by [Mahatab Hossen Sudip](https://github.com/SudipMHX) ([Portfolio](https://sudipmhx.vercel.app)).
+
+- **Native Windows 10/11 Fluent UI**: Windows 11 DWM Mica, Mica Alt, Acrylic backdrops, rounded corners, and 8 customizable themes (`Adaptive`, `Light`, `Dark`, `Mica`, `Acrylic`, `Aurora Gradient`, `Ocean Gradient`, `Custom Theme`).
+- **Voice Typing (Bangla `bn-BD` & English `en-US`)**: Provider-abstracted pipeline supporting Browser Speech Recognition (primary, free), Windows SAPI (offline `en-US` secondary), and optional user-configured `whisper.cpp` (offline fallback).
+- **100% Engine Preservation**: Original Avro Phonetic, fixed keyboard layouts, Unicode/ANSI (Bijoy) output, Spell Checker, Layout Editor, Skin Designer, and Standard/Portable builds remain intact.
+
+Original upstream: [https://www.omicronlab.com](https://www.omicronlab.com "OmicronLab") / [https://github.com/mugli/Avro-Keyboard](https://github.com/mugli/Avro-Keyboard)
 
 ## Required Delphi Version
 
-Was tested with **Delphi 12 community edition**
+Tested with **Delphi 12 / 13.1 Florence Community Edition** (Win64 Release).
 
-The community edition can be download from here:
+The Community Edition can be downloaded from Embarcadero:
 https://www.embarcadero.com/products/delphi/starter/free-download
 
 ## Development/Contributing

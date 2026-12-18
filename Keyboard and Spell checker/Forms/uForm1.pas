@@ -31,7 +31,8 @@ uses
   clsUpdateInfoDownloader,
   DateUtils,
   System.ImageList,
-  Vcl.AppEvnts;
+  Vcl.AppEvnts,
+  uVoiceInterfaces;
 
 type
   TMenuItemExtended = class(TMenuItem)
@@ -353,6 +354,9 @@ type
       MyCurrentLayout:       string;
       MyCurrentKeyboardMode: enumMode;
       LastWindow:            HWND;
+      FDirectDictationActive: Boolean;
+      FDirectCommittedRaw:   string;
+      FDirectInsertedAny:    Boolean;
 
       procedure ChangeTypingStyle(const sStyle: string);
       function IgnorableWindow(const lngHWND: HWND): Boolean;
@@ -373,6 +377,9 @@ type
       procedure OpenDashboardClick(Sender: TObject);
       procedure OpenVoiceTypingClick(Sender: TObject);
       procedure InjectAvroXMenuItems;
+      procedure HandleDirectVoiceState(const State: TVoiceSessionState; const StatusMsg: string);
+      procedure HandleDirectVoiceTranscript(const Text: string; const IsFinal: Boolean);
+      procedure HandleDirectVoiceError(const Code, Msg, Guidance: string);
     public
       { Public declarations }
       KeyboardModeChanged: Boolean;
@@ -386,6 +393,7 @@ type
       procedure RestoreFromTray;
       procedure OpenDashboard;
       procedure OpenVoiceTyping;
+      procedure ToggleDirectVoiceDictation;
       procedure OpenHelpFile(const HelpID: Integer);
       procedure ShowOnTray;
       procedure ToggleMode;
@@ -433,6 +441,7 @@ uses
   WindowsDarkMode,
   uAvroTheme,
   uVoiceManager,
+  uVoiceTextInserter,
   ufrmAvroXMain,
   ufrmVoicePanel;
 
@@ -1037,7 +1046,7 @@ begin
 
       Tray.Hint := 'Avro Keyboard.' + #13 + 'Running System default Keyboard Mode.' + #13 + 'Press ' + ModeSwitchKey + ' to switch to Bangla.';
     end;
-    Tray.Icon := ICN;
+    Tray.Icon.Assign(Application.Icon);
     ICN.Free;
   end
   else
@@ -1556,6 +1565,8 @@ begin
   end;
 
   Topbar.ApplySkin;
+  Topbar.LayoutVoiceButton;
+  Topbar.InitHints;
 
   if TopBarTransparent = 'YES' then
     Topbar.TransparencyTimer.Enabled := True
@@ -1645,9 +1656,160 @@ end;
 
 procedure TAvroMainForm1.OpenVoiceTyping;
 begin
+  FDirectDictationActive := False;
   CheckCreateForm(TfrmVoicePanel, frmVoicePanel, 'frmVoicePanel');
   frmVoicePanel.PrepareForTargetWindow;
   frmVoicePanel.Show;
+end;
+
+procedure TAvroMainForm1.ToggleDirectVoiceDictation;
+var
+  Kind: TVoiceProviderKind;
+  Lang: TVoiceLanguage;
+  Detail: string;
+begin
+  if FDirectDictationActive or (VoiceManager.State in [vssListening, vssProcessing]) then
+  begin
+    FDirectDictationActive := False;
+    if VoiceManager.State = vssListening then
+      VoiceManager.StopListening
+    else
+      VoiceManager.CancelListening;
+    if Assigned(TopBar) then
+      TopBar.InvalidateVoiceButton;
+    Exit;
+  end;
+
+  Kind := SettingToProviderKind(VoicePrimaryProvider);
+  Lang := CodeToVoiceLanguage(VoiceLanguage);
+
+  if (Kind = vpkBrowser) and (UpperCase(VoiceCloudNoticeAccepted) <> 'YES') then
+  begin
+    if Application.MessageBox(
+      'Voice Typing uses your browser speech service (Chrome/Edge) for recognition while active.' + #13#10 +
+      'No audio is stored when stopped. Start listening?',
+      'Avro X - Voice Privacy Notice',
+      MB_YESNO or MB_ICONINFORMATION or MB_TOPMOST) <> IDYES then
+      Exit;
+    VoiceCloudNoticeAccepted := 'YES';
+    SaveSettings;
+  end;
+
+  if not VoiceManager.CheckProviderAvailability(Kind, Lang, Detail) then
+  begin
+    Application.MessageBox(PChar(Detail), 'Avro X Voice Typing', MB_OK or MB_ICONWARNING or MB_TOPMOST);
+    Exit;
+  end;
+
+  VoiceManager.CaptureTargetWindow([TopBar.Handle, Self.Handle]);
+  FDirectCommittedRaw := '';
+  FDirectInsertedAny := False;
+  FDirectDictationActive := True;
+
+  VoiceManager.OnUIState := HandleDirectVoiceState;
+  VoiceManager.OnUITranscript := HandleDirectVoiceTranscript;
+  VoiceManager.OnUIError := HandleDirectVoiceError;
+  VoiceManager.OnUILevel := nil;
+
+  if not VoiceManager.StartListening(Kind, Lang) then
+    FDirectDictationActive := False;
+
+  if Assigned(TopBar) then
+    TopBar.InvalidateVoiceButton;
+end;
+
+procedure TAvroMainForm1.HandleDirectVoiceState(const State: TVoiceSessionState; const StatusMsg: string);
+begin
+  if State = vssListening then
+  begin
+    if (VoiceManager.TargetWindow <> 0) and IsWindow(VoiceManager.TargetWindow) and
+       (GetForegroundWindow <> VoiceManager.TargetWindow) then
+      ForceForegroundWindow(VoiceManager.TargetWindow);
+  end
+  else if State in [vssIdle, vssSuccess, vssError] then
+  begin
+    FDirectDictationActive := False;
+  end;
+
+  if Assigned(TopBar) then
+    TopBar.InvalidateVoiceButton;
+end;
+
+procedure TAvroMainForm1.HandleDirectVoiceTranscript(const Text: string; const IsFinal: Boolean);
+var
+  CleanCurr, BasePrev, NewTail, ToSend, Err, TitleStr: string;
+  Fg, DestWnd: HWND;
+  Buf: array[0..255] of Char;
+  Pid: DWORD;
+begin
+  if (not FDirectDictationActive) or (not IsFinal) then
+    Exit;
+
+  CleanCurr := Trim(Text);
+  if CleanCurr = '' then
+    Exit;
+
+  if VoiceManager.ActiveKind = vpkBrowser then
+  begin
+    if SameStr(CleanCurr, FDirectCommittedRaw) then
+      Exit;
+
+    BasePrev := FDirectCommittedRaw;
+    while (BasePrev <> '') and CharInSet(BasePrev[Length(BasePrev)], [' ', '.', ',', '!', '?', ';', ':', #$0964]) do
+      Delete(BasePrev, Length(BasePrev), 1);
+
+    if (BasePrev <> '') and StartsText(BasePrev, CleanCurr) then
+      NewTail := Trim(Copy(CleanCurr, Length(BasePrev) + 1, MaxInt))
+    else if BasePrev = '' then
+      NewTail := CleanCurr
+    else if Length(CleanCurr) > Length(BasePrev) then
+      NewTail := Trim(Copy(CleanCurr, Length(BasePrev) + 1, MaxInt))
+    else
+      NewTail := '';
+
+    while (NewTail <> '') and CharInSet(NewTail[1], ['.', ',', '!', '?', #$0964]) do
+      Delete(NewTail, 1, 1);
+    NewTail := Trim(NewTail);
+
+    FDirectCommittedRaw := CleanCurr;
+    if NewTail = '' then
+      Exit;
+  end
+  else
+  begin
+    NewTail := CleanCurr;
+  end;
+
+  if FDirectInsertedAny then
+    ToSend := ' ' + NewTail
+  else
+    ToSend := NewTail;
+
+  DestWnd := VoiceManager.TargetWindow;
+  Fg := GetForegroundWindow;
+  if (Fg <> 0) and IsWindow(Fg) then
+  begin
+    Pid := 0;
+    GetWindowThreadProcessId(Fg, @Pid);
+    TitleStr := '';
+    if GetWindowText(Fg, Buf, Length(Buf)) > 0 then
+      TitleStr := string(Buf);
+    if (Pid <> GetCurrentProcessId) and (Pos('Avro X Voice', TitleStr) = 0) then
+      DestWnd := Fg;
+  end;
+
+  if InsertTextIntoTarget(DestWnd, ToSend, Err) then
+    FDirectInsertedAny := True;
+end;
+
+procedure TAvroMainForm1.HandleDirectVoiceError(const Code, Msg, Guidance: string);
+begin
+  FDirectDictationActive := False;
+  if Assigned(TopBar) then
+    TopBar.InvalidateVoiceButton;
+  if Code <> 'aborted' then
+    Application.MessageBox(PChar(Msg + #13#10#13#10 + Guidance), 'Avro X Voice Typing',
+      MB_OK or MB_ICONWARNING or MB_TOPMOST);
 end;
 
 procedure TAvroMainForm1.OpenVoiceTypingClick(Sender: TObject);
@@ -1711,7 +1873,7 @@ begin
     Tray.Hint := 'Avro Keyboard.' + #13 + 'Running System default Keyboard Mode.' + #13 + 'Press ' + ModeSwitchKey + ' to switch to Bangla.';
   end;
 
-  Tray.Icon := ICN;
+  Tray.Icon.Assign(Application.Icon);
   ICN.Free;
   Tray.Visible := True;
 

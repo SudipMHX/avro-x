@@ -14,52 +14,45 @@ interface
 uses
   System.SysUtils,
   System.Classes,
+  System.JSON,
   System.Net.HttpClient,
   System.Net.URLClient,
   System.Net.HttpClientComponent,
-  Xml.XMLIntf,
-  Xml.XMLDoc,
-  System.Variants,
   Vcl.Forms,
-  Windows,
+  Winapi.Windows,
   Winapi.WinInet;
 
 type
+  TUpdateStatusCallback = procedure(const StatusText: string; const UpdateAvailable: Boolean;
+    const ReleaseUrl: string) of object;
+
   TUpdateCheck = class
     private
       HttpClient:       TNetHTTPClient;
-      HttpRequest:      TNetHTTPRequest;
-      Xml:              IXMLDocument;
       StillDownloading: Boolean;
       Verbose:          Boolean;
+      FOnStatus:        TUpdateStatusCallback;
 
+      function ParseVersionTag(const TagStr: string; out Major, Minor, Release, Build: Integer): Boolean;
       function IsUpdate(const Major, Minor, Release, Build: Integer): Boolean;
-      procedure ProcessResponse(const Response: string);
+      procedure ProcessGitHubResponse(const StatusCode: Integer; const ResponseBody: string);
+      procedure NotifyUI(const Msg: string; const HasUpdate: Boolean; const Url: string);
     public
       function IsConnected: Boolean;
       procedure Check;
       procedure CheckSilent;
       constructor Create;
       destructor Destroy; override;
+
+      property OnStatus: TUpdateStatusCallback read FOnStatus write FOnStatus;
   end;
 
 var
   Updater: TUpdateCheck;
 
 const
-  {$IFDEF BetaVersion}
-  {$IFDEF PortableOn}
-  UpdateInfo = 'https://www.omicronlab.com/download/liveupdate/portable_avrokeyboard/versioninfo_beta.xml';
-  {$ELSE}
-  UpdateInfo = 'https://www.omicronlab.com/download/liveupdate/avrokeyboard/versioninfo_beta.xml';
-  {$ENDIF}
-  {$ELSE}
-  {$IFDEF PortableOn}
-  UpdateInfo = 'https://www.omicronlab.com/download/liveupdate/portable_avrokeyboard/versioninfo.xml';
-  {$ELSE}
-  UpdateInfo = 'https://www.omicronlab.com/download/liveupdate/avrokeyboard/versioninfo.xml';
-  {$ENDIF}
-  {$ENDIF}
+  GITHUB_LATEST_RELEASE_API = 'https://api.github.com/repos/SudipMHX/avro-x/releases/latest';
+  GITHUB_RELEASES_PAGE      = 'https://github.com/SudipMHX/avro-x/releases';
 
 implementation
 
@@ -71,7 +64,31 @@ uses
   DebugLog;
 
 { TUpdateCheck }
-{ =============================================================================== }
+
+constructor TUpdateCheck.Create;
+begin
+  inherited Create;
+  HttpClient := TNetHTTPClient.Create(nil);
+  HttpClient.UserAgent := 'Avro-X-UpdateChecker/1.0 (+https://github.com/SudipMHX/avro-x)';
+  HttpClient.Accept := 'application/vnd.github+json';
+  HttpClient.ConnectionTimeout := 8000;
+  HttpClient.ResponseTimeout := 10000;
+  HttpClient.AllowCookies := False;
+  StillDownloading := False;
+end;
+
+destructor TUpdateCheck.Destroy;
+begin
+  HttpClient.Free;
+  inherited Destroy;
+end;
+
+procedure TUpdateCheck.NotifyUI(const Msg: string; const HasUpdate: Boolean; const Url: string);
+begin
+  if Assigned(FOnStatus) then
+    FOnStatus(Msg, HasUpdate, Url);
+end;
+
 procedure TUpdateCheck.Check;
 begin
   if StillDownloading then
@@ -79,32 +96,41 @@ begin
 
   Verbose := True;
   StillDownloading := True;
+  NotifyUI('Checking GitHub releases (SudipMHX/avro-x)...', False, GITHUB_RELEASES_PAGE);
 
   TTask.Run(
-      procedure
+    procedure
     var
-      Response: string;
+      Resp: IHTTPResponse;
+      Code: Integer;
+      Body: string;
     begin
       try
-        Response := HttpClient.Get(UpdateInfo).ContentAsString();
+        Resp := HttpClient.Get(GITHUB_LATEST_RELEASE_API);
+        Code := Resp.StatusCode;
+        Body := Resp.ContentAsString(TEncoding.UTF8);
         TThread.Queue(nil,
-            procedure
+          procedure
           begin
-            ProcessResponse(Response);
+            ProcessGitHubResponse(Code, Body);
           end);
       except
         on E: Exception do
         begin
-          StillDownloading := False;
-          if Verbose then
-            Application.MessageBox('There was an error checking for updates. Please try again later.', 'Error', MB_OK or MB_ICONHAND or MB_DEFBUTTON1 or
-              MB_SYSTEMMODAL);
+          TThread.Queue(nil,
+            procedure
+            begin
+              StillDownloading := False;
+              NotifyUI('Could not reach GitHub releases (network unavailable).', False, GITHUB_RELEASES_PAGE);
+              if Verbose then
+                Application.MessageBox(
+                  'Unable to reach GitHub to check for updates. Please verify your internet connection or visit https://github.com/SudipMHX/avro-x/releases.',
+                  'Avro X Update Check', MB_OK or MB_ICONINFORMATION);
+            end);
         end;
       end;
     end);
 end;
-
-{ =============================================================================== }
 
 procedure TUpdateCheck.CheckSilent;
 begin
@@ -117,115 +143,162 @@ begin
   TTask.Run(
     procedure
     var
-      Response: string;
+      Resp: IHTTPResponse;
+      Code: Integer;
+      Body: string;
     begin
       try
-        Response := HttpClient.Get(UpdateInfo).ContentAsString();
+        Resp := HttpClient.Get(GITHUB_LATEST_RELEASE_API);
+        Code := Resp.StatusCode;
+        Body := Resp.ContentAsString(TEncoding.UTF8);
         TThread.Queue(nil,
-            procedure
+          procedure
           begin
-            ProcessResponse(Response);
+            ProcessGitHubResponse(Code, Body);
           end);
       except
         on E: Exception do
-          StillDownloading := False;
+        begin
+          TThread.Queue(nil,
+            procedure
+            begin
+              StillDownloading := False;
+            end);
+        end;
       end;
     end);
 end;
 
-constructor TUpdateCheck.Create;
-begin
-  inherited;
-  HttpClient := TNetHTTPClient.Create(nil);
-  HttpRequest := TNetHTTPRequest.Create(nil);
-  HttpRequest.Client := HttpClient;
-  HttpClient.UserAgent := 'Avro Keyboard';
-  HttpClient.AllowCookies := True;
-  StillDownloading := False;
-end;
-
-{ =============================================================================== }
-
-destructor TUpdateCheck.Destroy;
-begin
-  HttpRequest.Free;
-  HttpClient.Free;
-  inherited;
-end;
-
-{ =============================================================================== }
-
-procedure TUpdateCheck.ProcessResponse(const Response: string);
+function TUpdateCheck.ParseVersionTag(const TagStr: string;
+  out Major, Minor, Release, Build: Integer): Boolean;
 var
-  Major, Minor, Release, Build:                           Integer;
-  changelogurl, downloadurl, productpageurl, releasedate: string;
+  Clean: string;
+  Parts: TArray<string>;
+begin
+  Major := 0;
+  Minor := 0;
+  Release := 0;
+  Build := 0;
+
+  Clean := Trim(TagStr);
+  if Clean.StartsWith('v', True) then
+    Delete(Clean, 1, 1);
+
+  // Strip pre-release suffix like -beta.1
+  if Pos('-', Clean) > 0 then
+    Clean := Copy(Clean, 1, Pos('-', Clean) - 1);
+
+  Parts := Clean.Split(['.']);
+  Result := Length(Parts) >= 2;
+  if not Result then
+    Exit;
+
+  Major := StrToIntDef(Parts[0], 0);
+  Minor := StrToIntDef(Parts[1], 0);
+  if Length(Parts) >= 3 then
+    Release := StrToIntDef(Parts[2], 0);
+  if Length(Parts) >= 4 then
+    Build := StrToIntDef(Parts[3], 0);
+end;
+
+procedure TUpdateCheck.ProcessGitHubResponse(const StatusCode: Integer; const ResponseBody: string);
+var
+  Parsed: TJSONValue;
+  Obj: TJSONObject;
+  TagName, ReleaseUrl, PubDate, VerDisplay: string;
+  Major, Minor, Release, Build: Integer;
 begin
   StillDownloading := False;
 
+  if StatusCode = 404 then
+  begin
+    NotifyUI('No published GitHub release found yet on SudipMHX/avro-x.', False, GITHUB_RELEASES_PAGE);
+    if Verbose then
+      Application.MessageBox(
+        'No GitHub release has been published yet for SudipMHX/avro-x.' + #13#10 +
+        'You can check https://github.com/SudipMHX/avro-x/releases directly.',
+        'Avro X Update Check', MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+
+  if StatusCode = 403 then
+  begin
+    NotifyUI('GitHub API rate limit reached. Open Releases page directly.', False, GITHUB_RELEASES_PAGE);
+    if Verbose then
+      Application.MessageBox(
+        'GitHub API rate limit reached temporarily. Visit https://github.com/SudipMHX/avro-x/releases in your browser to check releases.',
+        'Avro X Update Check', MB_OK or MB_ICONINFORMATION);
+    Exit;
+  end;
+
+  if StatusCode <> 200 then
+  begin
+    NotifyUI(Format('GitHub update check returned HTTP %d.', [StatusCode]), False, GITHUB_RELEASES_PAGE);
+    if Verbose then
+      Application.MessageBox(
+        PChar(Format('Unable to check updates right now (HTTP %d). Visit https://github.com/SudipMHX/avro-x/releases.', [StatusCode])),
+        'Avro X Update Check', MB_OK or MB_ICONWARNING);
+    Exit;
+  end;
+
+  Parsed := TJSONObject.ParseJSONValue(ResponseBody);
+  if (Parsed = nil) or (not (Parsed is TJSONObject)) then
+  begin
+    Parsed.Free;
+    NotifyUI('Unexpected response from GitHub Releases API.', False, GITHUB_RELEASES_PAGE);
+    Exit;
+  end;
+
+  Obj := TJSONObject(Parsed);
   try
-    Xml := TXMLDocument.Create(nil);
-    Xml.LoadFromXML(Response);
-    Xml.Active := True;
+    TagName := Obj.GetValue<string>('tag_name', '');
+    ReleaseUrl := Obj.GetValue<string>('html_url', GITHUB_RELEASES_PAGE);
+    PubDate := Copy(Obj.GetValue<string>('published_at', ''), 1, 10);
 
-    // Extracting update information
-    Major := Xml.DocumentElement.ChildNodes['versionmajor'].NodeValue;
-    Minor := Xml.DocumentElement.ChildNodes['versionminor'].NodeValue;
-    Release := Xml.DocumentElement.ChildNodes['versionrevision'].NodeValue;
-    if Assigned(Xml.DocumentElement.ChildNodes.FindNode('versionbuild')) then
-      Build := Xml.DocumentElement.ChildNodes['versionbuild'].NodeValue
-    else
-      Build := 0; // Default for Avro 4.x compatibility
+    if not ParseVersionTag(TagName, Major, Minor, Release, Build) then
+    begin
+      NotifyUI('Latest release tag: ' + TagName + ' (open GitHub Releases to inspect).', False, ReleaseUrl);
+      Exit;
+    end;
 
-    changelogurl := Xml.DocumentElement.ChildNodes['changelogurl'].NodeValue;
-    downloadurl := Xml.DocumentElement.ChildNodes['downloadurl'].NodeValue;
-    productpageurl := Xml.DocumentElement.ChildNodes['productpageurl'].NodeValue;
-    releasedate := Xml.DocumentElement.ChildNodes['releasedate'].NodeValue;
-
+    VerDisplay := Format('%d.%d.%d.%d', [Major, Minor, Release, Build]);
     if IsUpdate(Major, Minor, Release, Build) then
     begin
+      NotifyUI('Update available: ' + TagName, True, ReleaseUrl);
       CheckCreateForm(TfrmUpdateNotify, frmUpdateNotify, 'frmUpdateNotify');
-      frmUpdateNotify.SetupAndShow(Format('%d.%d.%d.%d', [Major, Minor, Release, Build]), releasedate, changelogurl, downloadurl);
+      frmUpdateNotify.SetupAndShow(VerDisplay, PubDate, ReleaseUrl, ReleaseUrl);
     end
-    else if Verbose then
+    else
     begin
-      Application.MessageBox('You are using the latest version of Avro Keyboard.' + #10 + 'No update is available at this moment.', 'Avro Keyboard',
-        MB_OK or MB_ICONEXCLAMATION or MB_DEFBUTTON1 or MB_SYSTEMMODAL);
-    end;
-
-  except
-    on E: Exception do
-    begin
+      NotifyUI('You are up to date (latest release: ' + TagName + ').', False, ReleaseUrl);
       if Verbose then
-        Application.MessageBox('There was an error processing update information. Please try again later.', 'Error', MB_OK or MB_ICONHAND or MB_DEFBUTTON1 or
-          MB_SYSTEMMODAL);
+        Application.MessageBox(
+          PChar('You are using the latest version of Avro X (latest release: ' + TagName + ').'),
+          'Avro X Update Check', MB_OK or MB_ICONINFORMATION);
     end;
+  finally
+    Obj.Free;
   end;
 end;
-
-{ =============================================================================== }
 
 function TUpdateCheck.IsConnected: Boolean;
 var
   dwConnectionTypes: DWORD;
 begin
-  Result := False;
   dwConnectionTypes := INTERNET_CONNECTION_MODEM + INTERNET_CONNECTION_LAN + INTERNET_CONNECTION_PROXY;
-
   Result := InternetGetConnectedState(@dwConnectionTypes, 0);
 end;
-
-{ =============================================================================== }
 
 function TUpdateCheck.IsUpdate(const Major, Minor, Release, Build: Integer): Boolean;
 var
   Version: TFileVersion;
 begin
   Version := TFileVersion.Create;
-  Log('IsUpdate check (Remote) Major:' + IntToStr(Major) + ' Minor:' + IntToStr(Minor) + ' Release:' + IntToStr(Release) + ' Build:' + IntToStr(Build));
-  Log('IsUpdate check (Own) Major:' + IntToStr(Version.VerMajor) + ' Minor:' + IntToStr(Version.VerMinor) + ' Release:' + IntToStr(Version.VerRelease) +
-    ' Build:' + IntToStr(Version.VerBuild));
+  Log(Format('IsUpdate check (GitHub) %d.%d.%d.%d vs Local %d.%d.%d.%d',
+    [Major, Minor, Release, Build, Version.VerMajor, Version.VerMinor, Version.VerRelease, Version.VerBuild]));
   try
-    Result := (Major > Version.VerMajor) or ((Major = Version.VerMajor) and (Minor > Version.VerMinor)) or
+    Result := (Major > Version.VerMajor) or
+      ((Major = Version.VerMajor) and (Minor > Version.VerMinor)) or
       ((Major = Version.VerMajor) and (Minor = Version.VerMinor) and (Release > Version.VerRelease)) or
       ((Major = Version.VerMajor) and (Minor = Version.VerMinor) and (Release = Version.VerRelease) and (Build > Version.VerBuild));
   finally

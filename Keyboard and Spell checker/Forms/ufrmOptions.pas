@@ -163,7 +163,9 @@ uses
   WindowsVersion,
   uForm1,
   u_Admin,
-  ufrmEncodingWarning;
+  ufrmEncodingWarning,
+  uAvroTheme,
+  uAvroXLogo;
 
 const
   Show_Window_in_Taskbar = True;
@@ -474,6 +476,10 @@ end;
 
 procedure TfrmOptions.FormCreate(Sender: TObject);
 begin
+  AssignAvroXLogoToImage(Image1, Image1.Width);
+  AvroTheme.ApplyFormChrome(Self, False);
+  Panel1.ParentBackground := False;
+  Panel1.Color := AvroTheme.Palette.TitleBarBg;
 
   { Arrange Panels }
 

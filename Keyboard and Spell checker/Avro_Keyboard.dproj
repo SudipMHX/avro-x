@@ -82,12 +82,12 @@
     <PropertyGroup Condition="'$(Base_Win32)'!=''">
         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
         <AppDPIAwarenessMode>system</AppDPIAwarenessMode>
-        <Icon_MainIcon>..\assets\icons\Avro.ico</Icon_MainIcon>
+        <Icon_MainIcon>..\assets\icons\AvroX.ico</Icon_MainIcon>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Base_Win64)'!=''">
         <Manifest_File>$(BDS)\bin\default_app.manifest</Manifest_File>
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
-        <Icon_MainIcon>..\assets\icons\Avro.ico</Icon_MainIcon>
+        <Icon_MainIcon>..\assets\icons\AvroX.ico</Icon_MainIcon>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_1)'!=''">
         <DCC_Define>RELEASE;$(DCC_Define)</DCC_Define>
@@ -205,6 +205,7 @@
         </DCCReference>
         <DCCReference Include="Units\DebugLog.pas"/>
         <DCCReference Include="Units\WindowsDarkMode.pas"/>
+        <DCCReference Include="Units\uAvroXLogo.pas"/>
         <DCCReference Include="Units\uDesignTokens.pas"/>
         <DCCReference Include="Units\uGlassBackdrop.pas"/>
         <DCCReference Include="Units\uAvroTheme.pas"/>

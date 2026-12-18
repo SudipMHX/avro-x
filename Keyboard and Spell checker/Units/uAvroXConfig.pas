@@ -46,10 +46,16 @@ begin
   InterfaceSkin := 'internalskin*';
   AvroXThemeMode := 'ADAPTIVE';
   AvroXAccentColor := '#0078D4';
+  AvroXGradientStart := '#06B6D4';
+  AvroXGradientEnd := '#8B5CF6';
+  AvroXWindowEffect := 'AUTO';
+  AvroXCornerRadius := 'ROUND';
   AvroXGlassTransparency := 'YES';
   AvroXGlassOpacity := '234';
   AvroXReducedMotion := 'SYSTEM';
   AvroXUIDensity := 'COMFORTABLE';
+  AvroXFontScale := '100';
+  TopBarVoiceIcon := 'YES';
 
   // Hotkeys
   ModeSwitchKey := 'F12';
@@ -120,10 +126,16 @@ begin
       Root.AddPair('InterfaceSkin', InterfaceSkin);
       Root.AddPair('AvroXThemeMode', AvroXThemeMode);
       Root.AddPair('AvroXAccentColor', AvroXAccentColor);
+      Root.AddPair('AvroXGradientStart', AvroXGradientStart);
+      Root.AddPair('AvroXGradientEnd', AvroXGradientEnd);
+      Root.AddPair('AvroXWindowEffect', AvroXWindowEffect);
+      Root.AddPair('AvroXCornerRadius', AvroXCornerRadius);
       Root.AddPair('AvroXGlassTransparency', AvroXGlassTransparency);
       Root.AddPair('AvroXGlassOpacity', AvroXGlassOpacity);
       Root.AddPair('AvroXReducedMotion', AvroXReducedMotion);
       Root.AddPair('AvroXUIDensity', AvroXUIDensity);
+      Root.AddPair('AvroXFontScale', AvroXFontScale);
+      Root.AddPair('TopBarVoiceIcon', TopBarVoiceIcon);
 
       Root.AddPair('ModeSwitchKey', ModeSwitchKey);
       Root.AddPair('ToggleOutputModeKey', ToggleOutputModeKey);
@@ -216,10 +228,16 @@ begin
       InterfaceSkin := ReadStrOrKeep(Obj, 'InterfaceSkin', InterfaceSkin);
       AvroXThemeMode := UpperCase(ReadStrOrKeep(Obj, 'AvroXThemeMode', AvroXThemeMode));
       AvroXAccentColor := ReadStrOrKeep(Obj, 'AvroXAccentColor', AvroXAccentColor);
+      AvroXGradientStart := ReadStrOrKeep(Obj, 'AvroXGradientStart', AvroXGradientStart);
+      AvroXGradientEnd := ReadStrOrKeep(Obj, 'AvroXGradientEnd', AvroXGradientEnd);
+      AvroXWindowEffect := UpperCase(ReadStrOrKeep(Obj, 'AvroXWindowEffect', AvroXWindowEffect));
+      AvroXCornerRadius := UpperCase(ReadStrOrKeep(Obj, 'AvroXCornerRadius', AvroXCornerRadius));
       AvroXGlassTransparency := UpperCase(ReadStrOrKeep(Obj, 'AvroXGlassTransparency', AvroXGlassTransparency));
       AvroXGlassOpacity := ReadStrOrKeep(Obj, 'AvroXGlassOpacity', AvroXGlassOpacity);
       AvroXReducedMotion := UpperCase(ReadStrOrKeep(Obj, 'AvroXReducedMotion', AvroXReducedMotion));
       AvroXUIDensity := UpperCase(ReadStrOrKeep(Obj, 'AvroXUIDensity', AvroXUIDensity));
+      AvroXFontScale := ReadStrOrKeep(Obj, 'AvroXFontScale', AvroXFontScale);
+      TopBarVoiceIcon := UpperCase(ReadStrOrKeep(Obj, 'TopBarVoiceIcon', TopBarVoiceIcon));
 
       ModeSwitchKey := UpperCase(ReadStrOrKeep(Obj, 'ModeSwitchKey', ModeSwitchKey));
       ToggleOutputModeKey := UpperCase(ReadStrOrKeep(Obj, 'ToggleOutputModeKey', ToggleOutputModeKey));

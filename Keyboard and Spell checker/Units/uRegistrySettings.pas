@@ -90,11 +90,17 @@ var
   // Avro X Appearance & Shell Settings
   AvroXThemeMode:            string;
   AvroXAccentColor:          string;
+  AvroXGradientStart:        string;
+  AvroXGradientEnd:          string;
+  AvroXWindowEffect:         string;
+  AvroXCornerRadius:         string;
   AvroXGlassTransparency:    string;
   AvroXGlassOpacity:         string;
   AvroXReducedMotion:        string;
   AvroXUIDensity:            string;
+  AvroXFontScale:            string;
   AvroXShowDashboardOnStart: string;
+  TopBarVoiceIcon:           string;
 
   // Avro X Voice Typing Settings
   VoiceEnabled:             string;
@@ -210,11 +216,17 @@ begin
   // Avro X Appearance & Shell Settings
   AvroXThemeMode := UpperCase(XML.GetValue('AvroXThemeMode', 'ADAPTIVE'));
   AvroXAccentColor := XML.GetValue('AvroXAccentColor', '#0078D4');
+  AvroXGradientStart := XML.GetValue('AvroXGradientStart', '#06B6D4');
+  AvroXGradientEnd := XML.GetValue('AvroXGradientEnd', '#8B5CF6');
+  AvroXWindowEffect := UpperCase(XML.GetValue('AvroXWindowEffect', 'AUTO'));
+  AvroXCornerRadius := UpperCase(XML.GetValue('AvroXCornerRadius', 'ROUND'));
   AvroXGlassTransparency := UpperCase(XML.GetValue('AvroXGlassTransparency', 'YES'));
   AvroXGlassOpacity := XML.GetValue('AvroXGlassOpacity', '234');
   AvroXReducedMotion := UpperCase(XML.GetValue('AvroXReducedMotion', 'SYSTEM'));
   AvroXUIDensity := UpperCase(XML.GetValue('AvroXUIDensity', 'COMFORTABLE'));
+  AvroXFontScale := XML.GetValue('AvroXFontScale', '100');
   AvroXShowDashboardOnStart := UpperCase(XML.GetValue('AvroXShowDashboardOnStart', 'YES'));
+  TopBarVoiceIcon := UpperCase(XML.GetValue('TopBarVoiceIcon', 'YES'));
 
   // Avro X Voice Typing Settings
   VoiceEnabled := UpperCase(XML.GetValue('VoiceEnabled', 'YES'));
@@ -306,11 +318,17 @@ begin
   // Avro X Appearance & Shell Settings
   XML.SetValue('AvroXThemeMode', AvroXThemeMode);
   XML.SetValue('AvroXAccentColor', AvroXAccentColor);
+  XML.SetValue('AvroXGradientStart', AvroXGradientStart);
+  XML.SetValue('AvroXGradientEnd', AvroXGradientEnd);
+  XML.SetValue('AvroXWindowEffect', AvroXWindowEffect);
+  XML.SetValue('AvroXCornerRadius', AvroXCornerRadius);
   XML.SetValue('AvroXGlassTransparency', AvroXGlassTransparency);
   XML.SetValue('AvroXGlassOpacity', AvroXGlassOpacity);
   XML.SetValue('AvroXReducedMotion', AvroXReducedMotion);
   XML.SetValue('AvroXUIDensity', AvroXUIDensity);
+  XML.SetValue('AvroXFontScale', AvroXFontScale);
   XML.SetValue('AvroXShowDashboardOnStart', AvroXShowDashboardOnStart);
+  XML.SetValue('TopBarVoiceIcon', TopBarVoiceIcon);
 
   // Avro X Voice Typing Settings
   XML.SetValue('VoiceEnabled', VoiceEnabled);
@@ -409,11 +427,17 @@ begin
     // Avro X Appearance & Shell Settings
     AvroXThemeMode := UpperCase(Reg.ReadStringDef('AvroXThemeMode', 'ADAPTIVE'));
     AvroXAccentColor := Reg.ReadStringDef('AvroXAccentColor', '#0078D4');
+    AvroXGradientStart := Reg.ReadStringDef('AvroXGradientStart', '#06B6D4');
+    AvroXGradientEnd := Reg.ReadStringDef('AvroXGradientEnd', '#8B5CF6');
+    AvroXWindowEffect := UpperCase(Reg.ReadStringDef('AvroXWindowEffect', 'AUTO'));
+    AvroXCornerRadius := UpperCase(Reg.ReadStringDef('AvroXCornerRadius', 'ROUND'));
     AvroXGlassTransparency := UpperCase(Reg.ReadStringDef('AvroXGlassTransparency', 'YES'));
     AvroXGlassOpacity := Reg.ReadStringDef('AvroXGlassOpacity', '234');
     AvroXReducedMotion := UpperCase(Reg.ReadStringDef('AvroXReducedMotion', 'SYSTEM'));
     AvroXUIDensity := UpperCase(Reg.ReadStringDef('AvroXUIDensity', 'COMFORTABLE'));
+    AvroXFontScale := Reg.ReadStringDef('AvroXFontScale', '100');
     AvroXShowDashboardOnStart := UpperCase(Reg.ReadStringDef('AvroXShowDashboardOnStart', 'YES'));
+    TopBarVoiceIcon := UpperCase(Reg.ReadStringDef('TopBarVoiceIcon', 'YES'));
 
     // Avro X Voice Typing Settings
     VoiceEnabled := UpperCase(Reg.ReadStringDef('VoiceEnabled', 'YES'));
@@ -511,11 +535,17 @@ begin
     // Avro X Appearance & Shell Settings
     Reg.WriteString('AvroXThemeMode', AvroXThemeMode);
     Reg.WriteString('AvroXAccentColor', AvroXAccentColor);
+    Reg.WriteString('AvroXGradientStart', AvroXGradientStart);
+    Reg.WriteString('AvroXGradientEnd', AvroXGradientEnd);
+    Reg.WriteString('AvroXWindowEffect', AvroXWindowEffect);
+    Reg.WriteString('AvroXCornerRadius', AvroXCornerRadius);
     Reg.WriteString('AvroXGlassTransparency', AvroXGlassTransparency);
     Reg.WriteString('AvroXGlassOpacity', AvroXGlassOpacity);
     Reg.WriteString('AvroXReducedMotion', AvroXReducedMotion);
     Reg.WriteString('AvroXUIDensity', AvroXUIDensity);
+    Reg.WriteString('AvroXFontScale', AvroXFontScale);
     Reg.WriteString('AvroXShowDashboardOnStart', AvroXShowDashboardOnStart);
+    Reg.WriteString('TopBarVoiceIcon', TopBarVoiceIcon);
 
     // Avro X Voice Typing Settings
     Reg.WriteString('VoiceEnabled', VoiceEnabled);
@@ -659,11 +689,22 @@ begin
     ShowOutputwarning := 'YES';
 
   // Avro X Appearance & Shell Settings
-  if not((AvroXThemeMode = 'ADAPTIVE') or (AvroXThemeMode = 'LIGHT') or
-         (AvroXThemeMode = 'DARK') or (AvroXThemeMode = 'LIQUID_GLASS')) then
+  if not((AvroXThemeMode = 'ADAPTIVE') or (AvroXThemeMode = 'LIGHT') or (AvroXThemeMode = 'DARK') or
+         (AvroXThemeMode = 'MICA') or (AvroXThemeMode = 'ACRYLIC') or (AvroXThemeMode = 'LIQUID_GLASS') or
+         (AvroXThemeMode = 'GLASS') or (AvroXThemeMode = 'GLASSMORPHISM') or
+         (AvroXThemeMode = 'AURORA') or (AvroXThemeMode = 'OCEAN') or (AvroXThemeMode = 'CUSTOM')) then
     AvroXThemeMode := 'ADAPTIVE';
   if Trim(AvroXAccentColor) = '' then
     AvroXAccentColor := '#0078D4';
+  if Trim(AvroXGradientStart) = '' then
+    AvroXGradientStart := '#06B6D4';
+  if Trim(AvroXGradientEnd) = '' then
+    AvroXGradientEnd := '#8B5CF6';
+  if not((AvroXWindowEffect = 'AUTO') or (AvroXWindowEffect = 'MICA') or
+         (AvroXWindowEffect = 'MICA_ALT') or (AvroXWindowEffect = 'ACRYLIC') or (AvroXWindowEffect = 'NONE')) then
+    AvroXWindowEffect := 'AUTO';
+  if not((AvroXCornerRadius = 'ROUND') or (AvroXCornerRadius = 'ROUNDSMALL') or (AvroXCornerRadius = 'NONE')) then
+    AvroXCornerRadius := 'ROUND';
   if not((AvroXGlassTransparency = 'YES') or (AvroXGlassTransparency = 'NO')) then
     AvroXGlassTransparency := 'YES';
   if (StrToIntDef(AvroXGlassOpacity, 0) < 185) or (StrToIntDef(AvroXGlassOpacity, 0) > 255) then
@@ -672,8 +713,12 @@ begin
     AvroXReducedMotion := 'SYSTEM';
   if not((AvroXUIDensity = 'COMFORTABLE') or (AvroXUIDensity = 'COMPACT')) then
     AvroXUIDensity := 'COMFORTABLE';
+  if (StrToIntDef(AvroXFontScale, 0) < 90) or (StrToIntDef(AvroXFontScale, 0) > 130) then
+    AvroXFontScale := '100';
   if not((AvroXShowDashboardOnStart = 'YES') or (AvroXShowDashboardOnStart = 'NO')) then
     AvroXShowDashboardOnStart := 'YES';
+  if not((TopBarVoiceIcon = 'YES') or (TopBarVoiceIcon = 'NO')) then
+    TopBarVoiceIcon := 'YES';
 
   // Avro X Voice Typing Settings
   if not((VoiceEnabled = 'YES') or (VoiceEnabled = 'NO')) then

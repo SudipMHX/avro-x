@@ -64,7 +64,9 @@ implementation
 uses
   uFileFolderHandling,
   clsFileVersion,
-  uWindowHandlers;
+  uWindowHandlers,
+  uAvroTheme,
+  uAvroXLogo;
 
 const
   Show_Window_in_Taskbar = True;
@@ -139,6 +141,9 @@ begin
 
   WhatsNewURL := mWhatsNew;
   DownloadURL := mDownload;
+  AssignAvroXLogoToImage(Image1, Image1.Width);
+  AvroTheme.ApplyFormChrome(Self, False);
+  Caption := 'Update available for Avro X';
   TOPMOST(self.Handle);
   self.Show;
 end;

@@ -617,16 +617,28 @@ begin
 
   FServer := TIdHTTPServer.Create(nil);
   try
-    FServer.DefaultPort := 0;
+    FServer.DefaultPort := 47831;
     FServer.Bindings.Clear;
     with FServer.Bindings.Add do
     begin
       IP := '127.0.0.1';
-      Port := 0;
+      Port := 47831;
     end;
     FServer.OnCommandGet := HandleCommandGet;
     FServer.OnCommandOther := HandleCommandGet;
-    FServer.Active := True;
+    try
+      FServer.Active := True;
+    except
+      FServer.Active := False;
+      FServer.DefaultPort := 0;
+      FServer.Bindings.Clear;
+      with FServer.Bindings.Add do
+      begin
+        IP := '127.0.0.1';
+        Port := 0;
+      end;
+      FServer.Active := True;
+    end;
     Port := GetBoundPort(FServer.Bindings[0].Handle);
     if Port = 0 then
       Port := FServer.Bindings[0].Port;
@@ -646,11 +658,13 @@ begin
   end;
 
   Url := Format('http://127.0.0.1:%d/voice?token=%s', [Port, FToken]);
-  CmdLine := Format('"%s" --app="%s" --window-size=440,300', [ExePath, Url]);
+  CmdLine := Format('"%s" --app="%s" --window-size=360,180 --window-position=24,24', [ExePath, Url]);
   UniqueString(CmdLine);
 
   ZeroMemory(@SI, SizeOf(SI));
   SI.cb := SizeOf(SI);
+  SI.dwFlags := STARTF_USESHOWWINDOW;
+  SI.wShowWindow := SW_SHOWMINNOACTIVE;
   ZeroMemory(@FProcessInfo, SizeOf(FProcessInfo));
 
   if not CreateProcess(nil, PChar(CmdLine), nil, nil, False, 0, nil, nil, SI, FProcessInfo) then

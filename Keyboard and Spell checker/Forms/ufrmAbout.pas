@@ -83,7 +83,9 @@ uses
   uFileFolderHandling,
   clsFileVersion,
   uRegistrySettings,
-  uForm1;
+  uForm1,
+  uAvroTheme,
+  uAvroXLogo;
 
 { =============================================================================== }
 
@@ -159,10 +161,16 @@ begin
   tmrScroll.Enabled := True;
 
   Version := TFileVersion.Create();
-  LabelVersion.Caption := Version.AsString{$IFDEF BetaVersion} + ' BETA'{$ENDIF}{$IFDEF PortableOn} + ' (Portable)'{$ENDIF};
+  LabelVersion.Caption := 'Avro X (' + Version.AsString{$IFDEF BetaVersion} + ' BETA'{$ENDIF}{$IFDEF PortableOn} + ' Portable'{$ENDIF} + ')';
   Version.Free;
   Label_Update.Left := LabelVersion.Left + LabelVersion.Width + 10;
   EditDataDirectory.text := GetAvroDataDir;
+
+  Label1.Caption := 'Avro X - Bangla Typing, Reimagined.';
+  Label2.Caption := 'Modernized by Mahatab Hossen Sudip (https://github.com/SudipMHX | https://sudipmhx.vercel.app)';
+  Label8.Caption := 'Original Avro Keyboard by OmicronLab (mugli/Avro-Keyboard) - MPL 2.0';
+  AssignAvroXLogoToImage(Image1, Image1.Width);
+  AvroTheme.ApplyFormChrome(Self, False);
 
 end;
 

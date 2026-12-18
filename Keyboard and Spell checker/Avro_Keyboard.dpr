@@ -63,6 +63,7 @@ uses
   Vcl.Themes,
   Vcl.Styles,
   WindowsDarkMode in 'Units\WindowsDarkMode.pas',
+  uAvroXLogo in 'Units\uAvroXLogo.pas',
   uDesignTokens in 'Units\uDesignTokens.pas',
   uGlassBackdrop in 'Units\uGlassBackdrop.pas',
   uAvroTheme in 'Units\uAvroTheme.pas',

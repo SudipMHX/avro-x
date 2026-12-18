@@ -22,8 +22,8 @@ type
   TGlassBackdropKind = (gbkNone, gbkMica, gbkAcrylic, gbkTabbedMica);
 
 function ApplyWindowBackdrop(const AForm: TForm; const Kind: TGlassBackdropKind;
-  const IsDark: Boolean; const TintColor: TColor; const AlphaByte: Byte;
-  const EnableTransparency: Boolean): string;
+  const Corner: TAvroCornerRadius; const IsDark: Boolean; const BorderCol, TintColor: TColor;
+  const AlphaByte: Byte; const EnableTransparency: Boolean): string;
 
 function GetGlassCapabilitySummary: string;
 
@@ -45,24 +45,15 @@ const
   DWMSBT_NONE            = 1;
   DWMSBT_MAINWINDOW      = 2; // Mica
   DWMSBT_TRANSIENTWINDOW = 3; // Acrylic
-  DWMSBT_TABBEDWINDOW    = 4; // Tabbed Mica
+  DWMSBT_TABBEDWINDOW    = 4; // Mica Alt
 
   WCA_ACCENT_POLICY = 19;
 
   ACCENT_DISABLED                   = 0;
-  ACCENT_ENABLE_GRADIENT            = 1;
-  ACCENT_ENABLE_TRANSPARENTGRADIENT = 2;
   ACCENT_ENABLE_BLURBEHIND          = 3;
   ACCENT_ENABLE_ACRYLICBLURBEHIND   = 4;
 
 type
-  TDwmMargins = record
-    cxLeftWidth: Integer;
-    cxRightWidth: Integer;
-    cyTopHeight: Integer;
-    cyBottomHeight: Integer;
-  end;
-
   TAccentPolicy = record
     AccentState: DWORD;
     AccentFlags: DWORD;
@@ -78,15 +69,12 @@ type
 
   TDwmSetWindowAttributeFn = function(hwnd: HWND; dwAttribute: DWORD;
     pvAttribute: Pointer; cbAttribute: DWORD): HRESULT; stdcall;
-  TDwmExtendFrameIntoClientAreaFn = function(hwnd: HWND;
-    const pMarInset: TDwmMargins): HRESULT; stdcall;
   TSetWindowCompositionAttributeFn = function(hwnd: HWND;
     var data: TWindowCompositionAttribData): BOOL; stdcall;
 
 var
   GDwmChecked: Boolean = False;
   GDwmSetAttr: TDwmSetWindowAttributeFn = nil;
-  GDwmExtend: TDwmExtendFrameIntoClientAreaFn = nil;
   GSetWinCompAttr: TSetWindowCompositionAttributeFn = nil;
 
 procedure EnsureDwmProcs;
@@ -101,10 +89,7 @@ begin
   if HDwm = 0 then
     HDwm := LoadLibrary('dwmapi.dll');
   if HDwm <> 0 then
-  begin
     @GDwmSetAttr := GetProcAddress(HDwm, 'DwmSetWindowAttribute');
-    @GDwmExtend := GetProcAddress(HDwm, 'DwmExtendFrameIntoClientArea');
-  end;
 
   HUser := GetModuleHandle('user32.dll');
   if HUser <> 0 then
@@ -147,6 +132,14 @@ begin
             DWORD(GetRValue(RGBVal));
 end;
 
+function ColorToCOLORREF(const C: TColor): DWORD;
+var
+  RGBVal: LongInt;
+begin
+  RGBVal := ColorToRGB(C);
+  Result := RGB(GetRValue(RGBVal), GetGValue(RGBVal), GetBValue(RGBVal));
+end;
+
 function GetGlassCapabilitySummary: string;
 var
   Build: DWORD;
@@ -158,7 +151,7 @@ begin
 
   Build := GetWindowsBuildNumber;
   if Build >= 22621 then
-    Result := Format('Windows 11 DWM Mica/Acrylic (Build %d)', [Build])
+    Result := Format('Windows 11 DWM Mica / Mica Alt / Acrylic (Build %d)', [Build])
   else if Build >= 22000 then
     Result := Format('Windows 11 Rounded + DWM Composition (Build %d)', [Build])
   else if Build >= 17134 then
@@ -168,13 +161,12 @@ begin
 end;
 
 function ApplyWindowBackdrop(const AForm: TForm; const Kind: TGlassBackdropKind;
-  const IsDark: Boolean; const TintColor: TColor; const AlphaByte: Byte;
-  const EnableTransparency: Boolean): string;
+  const Corner: TAvroCornerRadius; const IsDark: Boolean; const BorderCol, TintColor: TColor;
+  const AlphaByte: Byte; const EnableTransparency: Boolean): string;
 var
   Build: DWORD;
   DarkVal: BOOL;
-  CornerPref: DWORD;
-  BackdropVal: DWORD;
+  CornerPref, BorderPref, BackdropVal: DWORD;
   AllowGlass: Boolean;
   Accent: TAccentPolicy;
   CompData: TWindowCompositionAttribData;
@@ -185,7 +177,6 @@ begin
   EnsureDwmProcs;
   Build := GetWindowsBuildNumber;
 
-  // Apply Dark Mode titlebar / frame regardless of transparency
   if Assigned(GDwmSetAttr) then
   begin
     DarkVal := IsDark;
@@ -194,18 +185,24 @@ begin
     else if Build >= 18362 then
       GDwmSetAttr(AForm.Handle, DWMWA_USE_IMMERSIVE_DARK_MODE_PRE20H1, @DarkVal, SizeOf(DarkVal));
 
-    // Rounded corners on Windows 11
     if Build >= 22000 then
     begin
-      CornerPref := DWMWCP_ROUND;
+      case Corner of
+        acrRoundSmall: CornerPref := DWMWCP_ROUNDSMALL;
+        acrNone:       CornerPref := DWMWCP_DONOTROUND;
+      else
+        CornerPref := DWMWCP_ROUND;
+      end;
       GDwmSetAttr(AForm.Handle, DWMWA_WINDOW_CORNER_PREFERENCE, @CornerPref, SizeOf(CornerPref));
+
+      BorderPref := ColorToCOLORREF(BorderCol);
+      GDwmSetAttr(AForm.Handle, DWMWA_BORDER_COLOR, @BorderPref, SizeOf(BorderPref));
     end;
   end;
 
   AllowGlass := EnableTransparency and (Kind <> gbkNone) and
                 IsWindowsTransparencyEnabled and (not IsHighContrastEnabled);
 
-  // Subtle AlphaBlend softening only when requested and safe; keep text crisp
   if not AllowGlass then
   begin
     if Assigned(GDwmSetAttr) and (Build >= 22621) then
@@ -227,7 +224,6 @@ begin
     Exit('Opaque Fluent surface');
   end;
 
-  // Windows 11 22H2+ native Mica / Acrylic
   if (Build >= 22621) and Assigned(GDwmSetAttr) then
   begin
     case Kind of
@@ -239,7 +235,6 @@ begin
     end;
     if Succeeded(GDwmSetAttr(AForm.Handle, DWMWA_SYSTEMBACKDROP_TYPE, @BackdropVal, SizeOf(BackdropVal))) then
     begin
-      // Keep window readable with mild translucent veil when Liquid Glass is active
       if Kind = gbkAcrylic then
       begin
         AForm.AlphaBlend := True;
@@ -254,7 +249,6 @@ begin
     end;
   end;
 
-  // Windows 10 Acrylic / Blur fallback
   if (Build >= 17134) and Assigned(GSetWinCompAttr) then
   begin
     FillChar(Accent, SizeOf(Accent), 0);
@@ -275,7 +269,6 @@ begin
     end;
   end;
 
-  // Final safe fallback: clean translucent window with high-contrast card surface
   AForm.AlphaBlend := True;
   AForm.AlphaBlendValue := AlphaByte;
   Result := 'Translucent fallback surface';
