@@ -286,7 +286,21 @@ type
       pageFloatingBar: TPanel;
       cardFloatControls: TPanel;
       chkTopBarVoiceIcon: TCheckBox;
+      lblTopBarOpacity: TLabel;
+      tbTopBarOpacity: TTrackBar;
       lblFloatInfo: TLabel;
+
+      // Extra Important Typing & Layout Viewer Controls
+      chkFollowCaret: TCheckBox;
+      chkAddToPhoneticDict: TCheckBox;
+      cardLayoutViewerPrefs: TPanel;
+      chkLayoutViewerTop: TCheckBox;
+      chkLayoutViewerSavePos: TCheckBox;
+      cmbLayoutViewerSize: TComboBox;
+
+      // About Credits Card (Original Avro Creator & Attribution)
+      cardAboutCredits: TPanel;
+      lblAboutCreditsBody: TLabel;
 
       // Page 9: Spell Checker
       pageSpellChecker: TPanel;
@@ -315,6 +329,8 @@ type
       procedure PickGradEndClick(Sender: TObject);
       procedure FloatingBarControlChange(Sender: TObject);
       procedure FloatingDockTopClick(Sender: TObject);
+      procedure LayoutViewerPrefChange(Sender: TObject);
+      procedure AboutOmicronLabClick(Sender: TObject);
       procedure SpellControlChange(Sender: TObject);
       procedure LoadSpellCheckerSettings;
       procedure SaveSpellCheckerSettings;
@@ -427,7 +443,7 @@ end;
 
 procedure TAvroNavButton.PaintNavToCanvas(const C: TCanvas; const R: TRect; const HasFocus: Boolean);
 var
-  BarR, TxtR, PillR: TRect;
+  BarR, IconR, TxtR, PillR: TRect;
   P: TAvroThemePalette;
   FillCol, TextCol: TColor;
   CleanCaption: string;
@@ -471,11 +487,15 @@ begin
   end;
 
   CleanCaption := StringReplace(Caption, '&&', '&', [rfReplaceAll]);
+  IconR := Rect(R.Left + MulDiv(10, CurrentPPI, 96), R.Top + MulDiv(5, CurrentPPI, 96),
+    R.Left + MulDiv(26, CurrentPPI, 96), R.Bottom - MulDiv(5, CurrentPPI, 96));
+  DrawSidebarNavIcon(C, IconR, Tag, TextCol);
+
   C.Brush.Style := bsClear;
   C.Font.Name := ResolveFontFamily;
   C.Font.Height := -MulDiv(12, CurrentPPI, 96);
   C.Font.Color := TextCol;
-  TxtR := Rect(R.Left + MulDiv(14, CurrentPPI, 96), R.Top, R.Right - MulDiv(6, CurrentPPI, 96), R.Bottom);
+  TxtR := Rect(R.Left + MulDiv(31, CurrentPPI, 96), R.Top, R.Right - MulDiv(6, CurrentPPI, 96), R.Bottom);
   DrawText(C.Handle, PChar(CleanCaption), Length(CleanCaption), TxtR,
     DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);
 
@@ -592,7 +612,7 @@ end;
 procedure TfrmAvroXMain.ApplyTheme;
 var
   P: TAvroThemePalette;
-  Cards: array[0..20] of TPanel;
+  Cards: array[0..22] of TPanel;
   I: Integer;
 begin
   P := AvroTheme.Palette;
@@ -641,6 +661,8 @@ begin
   Cards[18] := cardFloatControls;
   Cards[19] := cardSpellOptions;
   Cards[20] := cardShortcuts;
+  Cards[21] := cardLayoutViewerPrefs;
+  Cards[22] := cardAboutCredits;
   for I := Low(Cards) to High(Cards) do
   begin
     if Cards[I] = nil then
@@ -659,6 +681,8 @@ begin
   AvroTheme.StyleLabel(lblFloatInfo, 1);
   AvroTheme.StyleLabel(lblSpellNote, 1);
   AvroTheme.StyleLabel(lblShortcutRef, 1);
+  AvroTheme.StyleLabel(lblAboutCreditsBody, 1);
+  AvroTheme.StyleLabel(lblTopBarOpacity, 1);
 
   for I := Low(FNavBtns) to High(FNavBtns) do
   begin
@@ -1091,6 +1115,26 @@ begin
     chkRememberCandidate.Checked := SaveCandidate = 'YES';
     chkPipeToDot.Checked := PipeToDot = 'YES';
     chkEnableJoNukta.Checked := EnableJoNukta = 'YES';
+    if Assigned(chkFollowCaret) then
+      chkFollowCaret.Checked := FollowCaretByDefault = 'YES';
+    if Assigned(chkAddToPhoneticDict) then
+      chkAddToPhoneticDict.Checked := AddToPhoneticDict = 'YES';
+
+    if Assigned(chkLayoutViewerTop) then
+      chkLayoutViewerTop.Checked := ShowLayoutOnTop = 'YES';
+    if Assigned(chkLayoutViewerSavePos) then
+      chkLayoutViewerSavePos.Checked := SavePosLayoutViewer = 'YES';
+    if Assigned(cmbLayoutViewerSize) then
+    begin
+      if SameText(LayoutViewerSize, '120%') then
+        cmbLayoutViewerSize.ItemIndex := 3
+      else if SameText(LayoutViewerSize, '100%') then
+        cmbLayoutViewerSize.ItemIndex := 2
+      else if SameText(LayoutViewerSize, '80%') then
+        cmbLayoutViewerSize.ItemIndex := 1
+      else
+        cmbLayoutViewerSize.ItemIndex := 0;
+    end;
 
     if PhoneticMode = 'DICT' then
       cmbPhoneticMode.ItemIndex := 1
@@ -1215,6 +1259,13 @@ begin
       chkTopBarTransparent.Checked := TopBarTransparent = 'YES';
     if Assigned(chkTopBarVoiceIcon) then
       chkTopBarVoiceIcon.Checked := UpperCase(TopBarVoiceIcon) <> 'NO';
+    if Assigned(tbTopBarOpacity) then
+    begin
+      Idx := StrToIntDef(TopBarTransparencyLevel, 80);
+      if Idx < 80 then Idx := 80
+      else if Idx > 255 then Idx := 255;
+      tbTopBarOpacity.Position := Idx;
+    end;
 
     LoadSpellCheckerSettings;
 
@@ -1317,6 +1368,14 @@ begin
   if chkRememberCandidate.Checked then SaveCandidate := 'YES' else SaveCandidate := 'NO';
   if chkPipeToDot.Checked then PipeToDot := 'YES' else PipeToDot := 'NO';
   if chkEnableJoNukta.Checked then EnableJoNukta := 'YES' else EnableJoNukta := 'NO';
+  if Assigned(chkFollowCaret) then
+  begin
+    if chkFollowCaret.Checked then FollowCaretByDefault := 'YES' else FollowCaretByDefault := 'NO';
+  end;
+  if Assigned(chkAddToPhoneticDict) then
+  begin
+    if chkAddToPhoneticDict.Checked then AddToPhoneticDict := 'YES' else AddToPhoneticDict := 'NO';
+  end;
 
   case cmbPhoneticMode.ItemIndex of
     1: PhoneticMode := 'DICT';
@@ -1863,8 +1922,8 @@ begin
   pbThemePreview.OnPaint := ThemePreviewPaint;
 
   // 4. Page 8: Floating Toolbar (4-button capsule configuration)
-  pageFloatingBar := MakePage(242);
-  cardFloatControls := MakeCard(pageFloatingBar, 0, 212, 'Floating Language & Voice Capsule');
+  pageFloatingBar := MakePage(276);
+  cardFloatControls := MakeCard(pageFloatingBar, 0, 240, 'Floating Language & Voice Capsule');
   chkTopBarVoiceIcon := TCheckBox.Create(Self);
   chkTopBarVoiceIcon.Parent := cardFloatControls;
   chkTopBarVoiceIcon.SetBounds(18, 46, 460, 22);
@@ -1877,10 +1936,20 @@ begin
   chkTopBarTransparent.Caption := 'Auto-transparent Floating Capsule when idle';
   chkTopBarTransparent.OnClick := FloatingBarControlChange;
 
-  MakeBtn(cardFloatControls, 0, 18, 104, 176, 30, 'Show / Hide TopBar', btnDashTopBarClick);
-  MakeBtn(cardFloatControls, 0, 204, 104, 192, 30, 'Dock TopBar to Top Edge', FloatingDockTopClick);
+  lblTopBarOpacity := MakeLabel(cardFloatControls, 18, 102, 'Idle Capsule Opacity:');
+  tbTopBarOpacity := TTrackBar.Create(Self);
+  tbTopBarOpacity.Parent := cardFloatControls;
+  tbTopBarOpacity.SetBounds(168, 98, 228, 26);
+  tbTopBarOpacity.Min := 80;
+  tbTopBarOpacity.Max := 255;
+  tbTopBarOpacity.Frequency := 25;
+  tbTopBarOpacity.TickMarks := tmBottomRight;
+  tbTopBarOpacity.OnChange := FloatingBarControlChange;
 
-  lblFloatInfo := MakeLabel(cardFloatControls, 18, 144,
+  MakeBtn(cardFloatControls, 0, 18, 134, 176, 30, 'Show / Hide TopBar', btnDashTopBarClick);
+  MakeBtn(cardFloatControls, 0, 204, 134, 192, 30, 'Dock TopBar to Top Edge', FloatingDockTopClick);
+
+  lblFloatInfo := MakeLabel(cardFloatControls, 18, 174,
     'Floating capsule displays Logo, Language, Voice, and Settings with edge clamping and DPI scaling.');
   lblFloatInfo.AutoSize := False;
   lblFloatInfo.Width := 560;
@@ -1971,7 +2040,69 @@ begin
 
   lblTypOutputTitle.Caption := 'Output Encoding';
   cardTypOutput.Height := 90;
-  pageTyping.Height := 520;
+
+  // 7. Extend Phonetic card with Follow Caret & Dictionary Learning
+  cardTypPhonetic.Height := 274;
+  chkFollowCaret := TCheckBox.Create(Self);
+  chkFollowCaret.Parent := cardTypPhonetic;
+  chkFollowCaret.SetBounds(18, 136, 274, 22);
+  chkFollowCaret.Caption := 'Candidate window follows cursor (caret)';
+  chkFollowCaret.OnClick := TypingControlChange;
+
+  chkAddToPhoneticDict := TCheckBox.Create(Self);
+  chkAddToPhoneticDict.Parent := cardTypPhonetic;
+  chkAddToPhoneticDict.SetBounds(304, 136, 274, 22);
+  chkAddToPhoneticDict.Caption := 'Learn custom words in Phonetic dictionary';
+  chkAddToPhoneticDict.OnClick := TypingControlChange;
+
+  lblPhoneticMode.Top := 178;
+  cmbPhoneticMode.Top := 175;
+  btnManageAutoCorrect.Top := 218;
+  pageTyping.Height := 610;
+
+  // 8. Extend Keyboard Layouts page with Layout Viewer Preferences card
+  cardLayoutsList.Height := 380;
+  cardLayoutViewerPrefs := MakeCard(pageLayouts, 392, 126, 'Layout Viewer Preferences');
+  chkLayoutViewerTop := TCheckBox.Create(Self);
+  chkLayoutViewerTop.Parent := cardLayoutViewerPrefs;
+  chkLayoutViewerTop.SetBounds(18, 46, 274, 22);
+  chkLayoutViewerTop.Caption := 'Keep Layout Viewer always on top';
+  chkLayoutViewerTop.OnClick := LayoutViewerPrefChange;
+
+  chkLayoutViewerSavePos := TCheckBox.Create(Self);
+  chkLayoutViewerSavePos.Parent := cardLayoutViewerPrefs;
+  chkLayoutViewerSavePos.SetBounds(304, 46, 274, 22);
+  chkLayoutViewerSavePos.Caption := 'Remember Layout Viewer position';
+  chkLayoutViewerSavePos.OnClick := LayoutViewerPrefChange;
+
+  MakeLabel(cardLayoutViewerPrefs, 18, 82, 'Viewer Scale:');
+  cmbLayoutViewerSize := TComboBox.Create(Self);
+  cmbLayoutViewerSize.Parent := cardLayoutViewerPrefs;
+  cmbLayoutViewerSize.SetBounds(126, 78, 130, 27);
+  cmbLayoutViewerSize.Style := csDropDownList;
+  cmbLayoutViewerSize.Items.Add('60%');
+  cmbLayoutViewerSize.Items.Add('80%');
+  cmbLayoutViewerSize.Items.Add('100%');
+  cmbLayoutViewerSize.Items.Add('120%');
+  cmbLayoutViewerSize.OnChange := LayoutViewerPrefChange;
+  pageLayouts.Height := 536;
+
+  // 9. Add Original Avro Creator & Contributors Credit Card to About Page
+  cardAboutCredits := MakeCard(pageAbout, 244, 260, 'Original Avro Keyboard Creator & Credits');
+  lblAboutCreditsBody := MakeLabel(cardAboutCredits, 18, 44,
+    'Original Creator & Lead Architect (Avro Keyboard):' + #13#10 +
+    '  Mehdi Hasan Khan (OmicronLab)' + #13#10 + #13#10 +
+    'Core Upstream Engineering & Bangla Dictionary Team:' + #13#10 +
+    '  M.M. Rifat-Un-Nabi (Keyboard Hook, Font Fixer, IComplex) | Md. Tanbin Islam Siyam (Fonts & Artwork)' + #13#10 +
+    '  Jayed Ahsan Saad (Delphi Modernization) | Raiyan Kamal | Sumaiya Nazmun | Nipon Haque | Shabab Mustafa' + #13#10 + #13#10 +
+    'Avro X Modernization: Mahatab Hossen Sudip (github.com/SudipMHX)' + #13#10 +
+    'Upstream Repository: github.com/mugli/Avro-Keyboard | Copyright (c) OmicronLab (MPL-2.0)');
+  lblAboutCreditsBody.AutoSize := False;
+  lblAboutCreditsBody.Width := 564;
+  lblAboutCreditsBody.Height := 160;
+  lblAboutCreditsBody.WordWrap := True;
+  MakeBtn(cardAboutCredits, 0, 18, 212, 216, 32, 'Visit OmicronLab (Original)', AboutOmicronLabClick);
+  pageAbout.Height := 524;
 end;
 
 procedure TfrmAvroXMain.ThemePreviewPaint(Sender: TObject);
@@ -2139,10 +2270,39 @@ begin
   else
     TopBarTransparent := 'NO';
 
+  if Assigned(tbTopBarOpacity) then
+    TopBarTransparencyLevel := IntToStr(tbTopBarOpacity.Position);
+
   if Assigned(AvroMainForm1) then
     AvroMainForm1.RefreshSettings
   else
     SaveSettings;
+end;
+
+procedure TfrmAvroXMain.LayoutViewerPrefChange(Sender: TObject);
+begin
+  if FIsSyncing then
+    Exit;
+
+  if Assigned(chkLayoutViewerTop) and chkLayoutViewerTop.Checked then
+    ShowLayoutOnTop := 'YES'
+  else
+    ShowLayoutOnTop := 'NO';
+
+  if Assigned(chkLayoutViewerSavePos) and chkLayoutViewerSavePos.Checked then
+    SavePosLayoutViewer := 'YES'
+  else
+    SavePosLayoutViewer := 'NO';
+
+  if Assigned(cmbLayoutViewerSize) and (cmbLayoutViewerSize.ItemIndex >= 0) then
+    LayoutViewerSize := cmbLayoutViewerSize.Items[cmbLayoutViewerSize.ItemIndex];
+
+  SaveSettings;
+end;
+
+procedure TfrmAvroXMain.AboutOmicronLabClick(Sender: TObject);
+begin
+  Execute_Something('https://www.omicronlab.com');
 end;
 
 procedure TfrmAvroXMain.FloatingDockTopClick(Sender: TObject);

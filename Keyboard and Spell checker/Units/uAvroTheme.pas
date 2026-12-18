@@ -105,6 +105,8 @@ procedure DrawGradientBorder(const Canvas: TCanvas; const R: TRect;
 procedure DrawVectorMicIcon(const Canvas: TCanvas; const R: TRect;
   const IconColor: TColor; const IsActive: Boolean; const AccentDot: TColor);
 procedure DrawVectorGearIcon(const Canvas: TCanvas; const R: TRect; const IconColor: TColor);
+procedure DrawSidebarNavIcon(const Canvas: TCanvas; const R: TRect;
+  const PageTag: Integer; const IconColor: TColor);
 procedure DrawRoundedPill(const Canvas: TCanvas; const R: TRect;
   const FillCol, BorderCol: TColor; const Radius: Single = 7.0);
 procedure Draw2050GlassCapsule(const Canvas: TCanvas; const R: TRect;
@@ -308,6 +310,126 @@ begin
           CX + Cos(Ang) * OuterR, CY + Sin(Ang) * OuterR);
       end;
     finally
+      Pen.Free;
+    end;
+  finally
+    G.Free;
+  end;
+end;
+
+procedure DrawSidebarNavIcon(const Canvas: TCanvas; const R: TRect;
+  const PageTag: Integer; const IconColor: TColor);
+var
+  G: TGPGraphics;
+  Pen: TGPPen;
+  Brush: TGPSolidBrush;
+  CX, CY, S, Ang: Single;
+  Pts: array[0..5] of TGPPointF;
+  I: Integer;
+begin
+  if (Canvas = nil) or (R.Width <= 4) or (R.Height <= 4) then
+    Exit;
+
+  CX := R.Left + R.Width / 2.0;
+  CY := R.Top + R.Height / 2.0;
+  if R.Width < R.Height then
+    S := R.Width / 16.0
+  else
+    S := R.Height / 16.0;
+
+  G := TGPGraphics.Create(Canvas.Handle);
+  try
+    G.SetSmoothingMode(SmoothingModeAntiAlias);
+    Pen := TGPPen.Create(ColorToGP(IconColor, 240), 1.35 * S);
+    Brush := TGPSolidBrush.Create(ColorToGP(IconColor, 240));
+    try
+      case PageTag of
+        0: // Dashboard (4-tile bento grid)
+          begin
+            G.DrawRectangle(Pen, CX - 5.2 * S, CY - 5.2 * S, 4.2 * S, 4.2 * S);
+            G.DrawRectangle(Pen, CX + 1.0 * S, CY - 5.2 * S, 4.2 * S, 4.2 * S);
+            G.DrawRectangle(Pen, CX - 5.2 * S, CY + 1.0 * S, 4.2 * S, 4.2 * S);
+            G.DrawRectangle(Pen, CX + 1.0 * S, CY + 1.0 * S, 4.2 * S, 4.2 * S);
+          end;
+        1: // Typing Preferences (dual sliders)
+          begin
+            G.DrawLine(Pen, CX - 5.8 * S, CY - 2.8 * S, CX + 5.8 * S, CY - 2.8 * S);
+            G.DrawLine(Pen, CX - 5.8 * S, CY + 2.8 * S, CX + 5.8 * S, CY + 2.8 * S);
+            G.FillEllipse(Brush, CX - 3.6 * S, CY - 4.6 * S, 3.6 * S, 3.6 * S);
+            G.FillEllipse(Brush, CX + 0.2 * S, CY + 1.0 * S, 3.6 * S, 3.6 * S);
+          end;
+        2: // Voice Typing (mic)
+          begin
+            G.DrawEllipse(Pen, CX - 2.2 * S, CY - 5.6 * S, 4.4 * S, 6.8 * S);
+            G.DrawArc(Pen, CX - 4.2 * S, CY - 2.8 * S, 8.4 * S, 6.8 * S, 0, 180);
+            G.DrawLine(Pen, CX, CY + 4.0 * S, CX, CY + 6.0 * S);
+            G.DrawLine(Pen, CX - 2.4 * S, CY + 6.0 * S, CX + 2.4 * S, CY + 6.0 * S);
+          end;
+        3: // Keyboard Layout (keyboard)
+          begin
+            G.DrawRectangle(Pen, CX - 6.0 * S, CY - 4.0 * S, 12.0 * S, 8.0 * S);
+            G.FillEllipse(Brush, CX - 3.8 * S, CY - 2.0 * S, 1.5 * S, 1.5 * S);
+            G.FillEllipse(Brush, CX - 0.8 * S, CY - 2.0 * S, 1.5 * S, 1.5 * S);
+            G.FillEllipse(Brush, CX + 2.2 * S, CY - 2.0 * S, 1.5 * S, 1.5 * S);
+            G.DrawLine(Pen, CX - 3.4 * S, CY + 1.8 * S, CX + 3.4 * S, CY + 1.8 * S);
+          end;
+        4: // Appearance (display)
+          begin
+            G.DrawRectangle(Pen, CX - 5.8 * S, CY - 4.8 * S, 11.6 * S, 7.6 * S);
+            G.DrawLine(Pen, CX, CY + 2.8 * S, CX, CY + 5.2 * S);
+            G.DrawLine(Pen, CX - 3.0 * S, CY + 5.2 * S, CX + 3.0 * S, CY + 5.2 * S);
+          end;
+        5: // Startup & Behavior (gear)
+          begin
+            G.DrawEllipse(Pen, CX - 1.8 * S, CY - 1.8 * S, 3.6 * S, 3.6 * S);
+            G.DrawEllipse(Pen, CX - 4.0 * S, CY - 4.0 * S, 8.0 * S, 8.0 * S);
+            for I := 0 to 7 do
+            begin
+              Ang := I * (Pi / 4.0);
+              G.DrawLine(Pen,
+                CX + Cos(Ang) * 4.0 * S, CY + Sin(Ang) * 4.0 * S,
+                CX + Cos(Ang) * 5.8 * S, CY + Sin(Ang) * 5.8 * S);
+            end;
+          end;
+        6: // About Avro X (info circle)
+          begin
+            G.DrawEllipse(Pen, CX - 5.4 * S, CY - 5.4 * S, 10.8 * S, 10.8 * S);
+            G.FillEllipse(Brush, CX - 0.8 * S, CY - 3.4 * S, 1.6 * S, 1.6 * S);
+            G.DrawLine(Pen, CX, CY - 0.6 * S, CX, CY + 3.4 * S);
+          end;
+        7: // Themes (palette ring + swatches)
+          begin
+            G.DrawEllipse(Pen, CX - 5.4 * S, CY - 5.4 * S, 10.8 * S, 10.8 * S);
+            G.FillEllipse(Brush, CX - 2.6 * S, CY - 2.2 * S, 2.0 * S, 2.0 * S);
+            G.FillEllipse(Brush, CX + 1.0 * S, CY - 2.4 * S, 2.0 * S, 2.0 * S);
+            G.FillEllipse(Brush, CX + 0.8 * S, CY + 1.0 * S, 2.2 * S, 2.2 * S);
+          end;
+        8: // Floating Toolbar (capsule with controls)
+          begin
+            G.DrawRectangle(Pen, CX - 6.0 * S, CY - 2.6 * S, 12.0 * S, 5.2 * S);
+            G.FillEllipse(Brush, CX - 3.8 * S, CY - 0.9 * S, 1.8 * S, 1.8 * S);
+            G.FillEllipse(Brush, CX - 0.9 * S, CY - 0.9 * S, 1.8 * S, 1.8 * S);
+            G.FillEllipse(Brush, CX + 2.0 * S, CY - 0.9 * S, 1.8 * S, 1.8 * S);
+          end;
+        9: // Spell Checker (check badge)
+          begin
+            G.DrawEllipse(Pen, CX - 5.4 * S, CY - 5.4 * S, 10.8 * S, 10.8 * S);
+            G.DrawLine(Pen, CX - 2.6 * S, CY + 0.2 * S, CX - 0.4 * S, CY + 2.4 * S);
+            G.DrawLine(Pen, CX - 0.4 * S, CY + 2.4 * S, CX + 3.2 * S, CY - 2.2 * S);
+          end;
+      else // Shortcuts (lightning bolt)
+        begin
+          Pts[0] := MakePoint(CX + 0.8 * S, CY - 5.6 * S);
+          Pts[1] := MakePoint(CX - 3.2 * S, CY + 0.4 * S);
+          Pts[2] := MakePoint(CX + 0.0 * S, CY + 0.4 * S);
+          Pts[3] := MakePoint(CX - 1.0 * S, CY + 5.6 * S);
+          Pts[4] := MakePoint(CX + 3.2 * S, CY - 0.6 * S);
+          Pts[5] := MakePoint(CX + 0.0 * S, CY - 0.6 * S);
+          G.DrawPolygon(Pen, PGPPointF(@Pts[0]), 6);
+        end;
+      end;
+    finally
+      Brush.Free;
       Pen.Free;
     end;
   finally

@@ -476,6 +476,8 @@ end;
 
 procedure TfrmOptions.FormCreate(Sender: TObject);
 begin
+  if not Application.Icon.Empty then
+    Icon.Assign(Application.Icon);
   AssignAvroXLogoToImage(Image1, Image1.Width);
   AvroTheme.ApplyFormChrome(Self, False);
   Panel1.ParentBackground := False;
