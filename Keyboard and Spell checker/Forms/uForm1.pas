@@ -370,6 +370,9 @@ type
       procedure HandleThemes;
 
       procedure WMCopyData(var Msg: TWMCopyData); message WM_COPYDATA;
+      procedure OpenDashboardClick(Sender: TObject);
+      procedure OpenVoiceTypingClick(Sender: TObject);
+      procedure InjectAvroXMenuItems;
     public
       { Public declarations }
       KeyboardModeChanged: Boolean;
@@ -381,6 +384,8 @@ type
       function GetMyCurrentLayout: string;
       procedure RefreshSettings;
       procedure RestoreFromTray;
+      procedure OpenDashboard;
+      procedure OpenVoiceTyping;
       procedure OpenHelpFile(const HelpID: Integer);
       procedure ShowOnTray;
       procedure ToggleMode;
@@ -425,7 +430,11 @@ uses
   u_VirtualFontInstall,
   ufrmEncodingWarning,
   DebugLog,
-  WindowsDarkMode;
+  WindowsDarkMode,
+  uAvroTheme,
+  uVoiceManager,
+  ufrmAvroXMain,
+  ufrmVoicePanel;
 
 { =============================================================================== }
 
@@ -646,6 +655,12 @@ begin
     Log('frmPrevW.Close');
   end;
 
+  VoiceManager.Shutdown;
+  if IsFormLoaded('frmVoicePanel') and Assigned(frmVoicePanel) then
+    frmVoicePanel.Close;
+  if IsFormLoaded('frmAvroXMain') and Assigned(frmAvroXMain) then
+    frmAvroXMain.Hide;
+
   Application.Terminate;
   Log('Application.Terminate');
 
@@ -761,11 +776,12 @@ begin
     if lngHWND = Topbar.Handle then
       Result := True;
   end
-  else if IsFormLoaded('frmEncodingWarning') then
-  begin
-    if lngHWND = frmEncodingWarning.Handle then
-      Result := True;
-  end
+  else if IsFormLoaded('frmEncodingWarning') and (lngHWND = frmEncodingWarning.Handle) then
+    Result := True
+  else if IsFormLoaded('frmAvroXMain') and Assigned(frmAvroXMain) and (lngHWND = frmAvroXMain.Handle) then
+    Result := True
+  else if IsFormLoaded('frmVoicePanel') and Assigned(frmVoicePanel) and (lngHWND = frmVoicePanel.Handle) then
+    Result := True
   // Photoshop drag window exception
   else if GetWindowClassName(lngHWND) = 'PSDocDragFeedback' then
     Result := True;
@@ -929,11 +945,14 @@ begin
 
   RefreshSettings;
 
+  if IsFormLoaded('frmAvroXMain') and Assigned(frmAvroXMain) then
+    frmAvroXMain.RefreshFromAppState;
+
 end;
 
 procedure TAvroMainForm1.KeyLayout_KeyboardModeChanged(CurrentMode: enumMode);
 var
-  hforewnd:                                         Integer;
+  hforewnd:                                         HWND;
   ICN:                                              TIcon;
   WindowRecord, ParenWindowRecord, NewWindowRecord: TWindowRecord;
 begin
@@ -1030,6 +1049,9 @@ begin
       Topbar.SetButtonModeState(State1);
   end;
 
+  if IsFormLoaded('frmAvroXMain') and Assigned(frmAvroXMain) then
+    frmAvroXMain.RefreshFromAppState;
+
 end;
 
 procedure TAvroMainForm1.LoadApp;
@@ -1038,9 +1060,11 @@ var
 begin
   Set_Process_Priority(HIGH_PRIORITY_CLASS);
 
+  AvroTheme.LoadFromSettings;
   InitDict;
   LoadKeyboardLayoutNames;
   Initmenu;
+  InjectAvroXMenuItems;
 
   Updater := TUpdateCheck.Create;
   WindowDict := TDictionary<HWND, TWindowRecord>.Create;
@@ -1116,6 +1140,9 @@ begin
     frmSplash := TfrmSplash.Create(Application);
     frmSplash.Show;
   end;
+
+  if AvroXShowDashboardOnStart = 'YES' then
+    OpenDashboard;
 
 end;
 
@@ -1557,6 +1584,9 @@ begin
 
   SaveUISettings;
 
+  if IsFormLoaded('frmAvroXMain') and Assigned(frmAvroXMain) then
+    frmAvroXMain.RefreshFromAppState;
+
 end;
 
 procedure TAvroMainForm1.Remembermychoiceamongsuggestions1Click(Sender: TObject);
@@ -1571,7 +1601,58 @@ end;
 
 procedure TAvroMainForm1.HandleThemes;
 begin
-  SetAppropriateThemeMode('Windows10 Dark', 'Windows10');
+  AvroTheme.NotifySystemThemeChanged;
+end;
+
+procedure TAvroMainForm1.InjectAvroXMenuItems;
+  procedure AddPair(Menu: TPopupMenu);
+  var
+    MiDash, MiVoice, MiSep: TMenuItem;
+  begin
+    if Menu = nil then
+      Exit;
+    MiDash := TMenuItem.Create(Menu);
+    MiDash.Caption := 'Open Avro X Dashboard...';
+    MiDash.OnClick := OpenDashboardClick;
+
+    MiVoice := TMenuItem.Create(Menu);
+    MiVoice.Caption := 'Voice Typing...';
+    MiVoice.OnClick := OpenVoiceTypingClick;
+
+    MiSep := TMenuItem.Create(Menu);
+    MiSep.Caption := '-';
+
+    Menu.Items.Insert(0, MiSep);
+    Menu.Items.Insert(0, MiVoice);
+    Menu.Items.Insert(0, MiDash);
+  end;
+begin
+  AddPair(Popup_Main);
+  AddPair(Popup_Tray);
+end;
+
+procedure TAvroMainForm1.OpenDashboard;
+begin
+  CheckCreateForm(TfrmAvroXMain, frmAvroXMain, 'frmAvroXMain');
+  frmAvroXMain.Show;
+  ForceForegroundWindow(frmAvroXMain.Handle);
+end;
+
+procedure TAvroMainForm1.OpenDashboardClick(Sender: TObject);
+begin
+  OpenDashboard;
+end;
+
+procedure TAvroMainForm1.OpenVoiceTyping;
+begin
+  CheckCreateForm(TfrmVoicePanel, frmVoicePanel, 'frmVoicePanel');
+  frmVoicePanel.PrepareForTargetWindow;
+  frmVoicePanel.Show;
+end;
+
+procedure TAvroMainForm1.OpenVoiceTypingClick(Sender: TObject);
+begin
+  OpenVoiceTyping;
 end;
 
 procedure TAvroMainForm1.RestoreAvroTopBar1Click(Sender: TObject);
@@ -1948,6 +2029,18 @@ begin
     Topbar.AlphaBlendValue := 255;
 
     // Send something back
+    Msg.Result := 21;
+  end;
+
+  if cmd = 'dashboard' then
+  begin
+    OpenDashboard;
+    Msg.Result := 21;
+  end;
+
+  if cmd = 'voice' then
+  begin
+    OpenVoiceTyping;
     Msg.Result := 21;
   end;
 

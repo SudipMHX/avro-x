@@ -40,8 +40,48 @@ uses
   {$IFDEF MSWINDOWS}
   Winapi.Windows,      // for the pre-defined registry key constants
   System.Win.Registry, // for the registry read access
+  Vcl.Forms,
   {$ENDIF}
   VCL.themes; // Used for access to TStyleManager
+
+{$IFDEF MSWINDOWS}
+procedure ApplyNativeTitleBarTheme(const IsDark: Boolean);
+type
+  TDwmSetWindowAttributeFn = function(hwnd: HWND; dwAttribute: DWORD;
+    pvAttribute: Pointer; cbAttribute: DWORD): HRESULT; stdcall;
+const
+  DWMWA_USE_IMMERSIVE_DARK_MODE  = 20;
+  DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+  DWMWCP_ROUND                   = 2;
+var
+  HDwm: HMODULE;
+  DwmSetAttr: TDwmSetWindowAttributeFn;
+  DarkVal: BOOL;
+  CornerVal: DWORD;
+  I: Integer;
+begin
+  HDwm := GetModuleHandle('dwmapi.dll');
+  if HDwm = 0 then
+    HDwm := LoadLibrary('dwmapi.dll');
+  if HDwm = 0 then
+    Exit;
+
+  @DwmSetAttr := GetProcAddress(HDwm, 'DwmSetWindowAttribute');
+  if not Assigned(DwmSetAttr) then
+    Exit;
+
+  DarkVal := IsDark;
+  CornerVal := DWMWCP_ROUND;
+  for I := 0 to Screen.FormCount - 1 do
+  begin
+    if Screen.Forms[I].HandleAllocated then
+    begin
+      DwmSetAttr(Screen.Forms[I].Handle, DWMWA_USE_IMMERSIVE_DARK_MODE, @DarkVal, SizeOf(DarkVal));
+      DwmSetAttr(Screen.Forms[I].Handle, DWMWA_WINDOW_CORNER_PREFERENCE, @CornerVal, SizeOf(CornerVal));
+    end;
+  end;
+end;
+{$ENDIF}
 
 procedure SetAppropriateThemeMode(const DarkModeThemeName, LightModeThemeName: string);
 begin
@@ -57,6 +97,9 @@ begin
   else
     ChosenTheme := LightModeThemeName;
   TStyleManager.TrySetStyle(ChosenTheme, False);
+  {$IFDEF MSWINDOWS}
+  ApplyNativeTitleBarTheme(AsDarkMode);
+  {$ENDIF}
 end;
 
 function DarkModeIsEnabled: boolean;

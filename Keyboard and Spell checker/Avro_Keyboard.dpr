@@ -62,7 +62,20 @@ uses
   DebugLog in 'Units\DebugLog.pas',
   Vcl.Themes,
   Vcl.Styles,
-  WindowsDarkMode in 'Units\WindowsDarkMode.pas';
+  WindowsDarkMode in 'Units\WindowsDarkMode.pas',
+  uDesignTokens in 'Units\uDesignTokens.pas',
+  uGlassBackdrop in 'Units\uGlassBackdrop.pas',
+  uAvroTheme in 'Units\uAvroTheme.pas',
+  uAvroXConfig in 'Units\uAvroXConfig.pas',
+  uVoiceInterfaces in 'Units\uVoiceInterfaces.pas',
+  uVoiceNormalizer in 'Units\uVoiceNormalizer.pas',
+  uVoiceTextInserter in 'Units\uVoiceTextInserter.pas',
+  uVoiceProviderBrowser in 'Units\uVoiceProviderBrowser.pas',
+  uVoiceProviderWinSAPI in 'Units\uVoiceProviderWinSAPI.pas',
+  uVoiceProviderWhisperCpp in 'Units\uVoiceProviderWhisperCpp.pas',
+  uVoiceManager in 'Units\uVoiceManager.pas',
+  ufrmAvroXMain in 'Forms\ufrmAvroXMain.pas' {frmAvroXMain},
+  ufrmVoicePanel in 'Forms\ufrmVoicePanel.pas' {frmVoicePanel};
 
 var
   Mutex: THandle;
@@ -100,7 +113,7 @@ begin
 
   // Hide Application from taskbar
   TStyleManager.TrySetStyle('Windows10');
-  Application.Title := 'Launching Avro Keyboard...';
+  Application.Title := 'Launching Avro X...';
   SetWindowLong(Application.Handle, GWL_EXSTYLE, GetWindowLong(Application.Handle, GWL_EXSTYLE) or WS_EX_TOOLWINDOW);
   Application.MainFormOnTaskBar := False;
 

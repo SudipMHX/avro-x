@@ -74,6 +74,18 @@ begin
     SendCommand('restore');
   end;
 
+  if ParamPresent('dashboard') then
+  begin
+    result := True;
+    SendCommand('dashboard');
+  end;
+
+  if ParamPresent('voice') then
+  begin
+    result := True;
+    SendCommand('voice');
+  end;
+
 end;
 
 { =============================================================================== }
@@ -85,14 +97,14 @@ var
 begin
   result := False;
   copyDataStruct.dwData := 0; // 0=string
-  copyDataStruct.cbData := 1 + Length(cmd);
+  copyDataStruct.cbData := (1 + Length(cmd)) * SizeOf(Char);
   copyDataStruct.lpData := PChar(cmd);
 
   receiverHandle := FindWindow(PChar('TAvroMainForm1'), nil);
   if receiverHandle = 0 then
     exit;
 
-  SendMessage(receiverHandle, WM_COPYDATA, 0, Integer(@copyDataStruct));
+  SendMessage(receiverHandle, WM_COPYDATA, 0, LPARAM(@copyDataStruct));
   result := True;
 end;
 

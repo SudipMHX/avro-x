@@ -53,44 +53,50 @@ end;
 
 function GetFontName(TTF_Path: string): string;
 var
-  TempName, FontName, AInfo: string;
-  S:                         TFileStream;
-  APos:                      Integer;
+  TempName, FontName: string;
+  RawBytes:           TBytes;
+  AInfo:              RawByteString;
+  S:                  TFileStream;
+  APos, EndPos:       Integer;
 begin
   TempName := GetTempDirectory + 'tmpfntavro.tmp';
   CheckDeleteTempFile(TempName);
 
-  if CreateScalableFontResource(0, // Hidden
-    pchar(TempName),               // FON file
-    pchar(TTF_Path),               // TTF file
-    nil) { // Path - not required } then
+  CreateScalableFontResource(0, // Hidden
+    PChar(TempName),            // FON file
+    PChar(TTF_Path),            // TTF file
+    nil);
+
+  FontName := '';
+  if FileExists(TempName) then
   begin
-
-  end;
-
-  try
-    FontName := '';
     S := TFileStream.Create(TempName, fmOpenRead or fmShareDenyWrite);
     try
-      // Copy resource to string
-      SetLength(AInfo, S.Size);
-      S.Read(AInfo[1], S.Size);
-      // Find FONTRES:
-      APos := Pos('FONTRES:', AInfo);
-      // This is followed by the font typeface name (null terminated)
-      if APos > 0 then
-        FontName := pchar(@AInfo[APos + 8]);
-    except
-      on e: exception do
-      begin
-        // nothing
+      try
+        if S.Size > 0 then
+        begin
+          SetLength(RawBytes, S.Size);
+          S.ReadBuffer(RawBytes[0], S.Size);
+          SetString(AInfo, PAnsiChar(@RawBytes[0]), Length(RawBytes));
+          APos := Pos(RawByteString('FONTRES:'), AInfo);
+          if APos > 0 then
+          begin
+            EndPos := APos + 8;
+            while (EndPos <= Length(AInfo)) and (AInfo[EndPos] <> #0) do
+              Inc(EndPos);
+            FontName := string(Copy(AInfo, APos + 8, EndPos - (APos + 8)));
+          end;
+        end;
+      except
+        on E: Exception do
+          FontName := '';
       end;
+    finally
+      S.Free;
+      CheckDeleteTempFile(TempName);
     end;
-  finally
-    S.Free;
-    CheckDeleteTempFile(TempName);
   end;
-  result := FontName;
+  Result := FontName;
 end;
 
 { =============================================================================== }

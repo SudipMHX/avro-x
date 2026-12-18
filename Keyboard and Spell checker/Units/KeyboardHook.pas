@@ -16,23 +16,23 @@ uses
   SysUtils,
   Dialogs;
 
-function Sethook(): Integer;
+function Sethook(): HHOOK;
 procedure Removehook();
-function LowLevelKeyboardProc(nCode: Integer; wParam: wParam; lParam: lParam): longword; stdcall;
+function LowLevelKeyboardProc(nCode: Integer; wParam: WPARAM; lParam: LPARAM): LRESULT; stdcall;
 
 type
   pKBDLLHOOKSTRUCT = ^TKBDLLHOOKSTRUCT;
 
   TKBDLLHOOKSTRUCT = record
-    vkCode: Integer;
-    scancode: Integer;
-    flags: Integer;
-    time: Integer;
-    dwExtraInfo: Integer;
+    vkCode: DWORD;
+    scancode: DWORD;
+    flags: DWORD;
+    time: DWORD;
+    dwExtraInfo: ULONG_PTR;
   end;
 
 var
-  HookRetVal: Integer;
+  HookRetVal: HHOOK;
 
 const
   LLKHF_INJECTED = $10;
@@ -54,7 +54,7 @@ var
 
   { =============================================================================== }
 
-function Sethook(): Integer;
+function Sethook(): HHOOK;
 var
   WH_KEYBOARD_LL: Integer;
 begin
@@ -88,12 +88,17 @@ end;
 
 procedure Removehook();
 begin
-  UnhookWindowsHookEx(HookRetVal);
+  if HookRetVal <> 0 then
+  begin
+    UnhookWindowsHookEx(HookRetVal);
+    HookRetVal := 0;
+  end;
+  IsHook := False;
 end;
 
 { =============================================================================== }
 
-function LowLevelKeyboardProc(nCode: Integer; wParam: wParam; lParam: lParam): longword; stdcall;
+function LowLevelKeyboardProc(nCode: Integer; wParam: WPARAM; lParam: LPARAM): LRESULT; stdcall;
 var
   kbdllhs:     pKBDLLHOOKSTRUCT;
   ShouldBlock: Boolean;
@@ -107,7 +112,7 @@ begin
   ShouldBlock := False;
   T := '';
 
-  kbdllhs := Ptr(lParam);
+  kbdllhs := pKBDLLHOOKSTRUCT(lParam);
 
   if nCode = HC_ACTION then
   begin
@@ -421,6 +426,25 @@ begin
           ShouldBlock := True;
           goto ExitHere;
         end;
+      end
+      else if (kbdllhs.vkCode = Ord('V')) and (VoiceEnabled = 'YES') and (VoiceLauncherKey = 'CTRL+SHIFT+V') and IsTrueShift and IsControl and (IsAlter = False) then
+      begin
+        AvroMainForm1.OpenVoiceTyping;
+        ShouldBlock := True;
+        goto ExitHere;
+      end;
+
+      // Support Ctrl+F8 / Ctrl+F9 / Ctrl+F10 for Voice Typing without colliding with ModeSwitch/Speller
+      if (VoiceEnabled = 'YES') and IsControl and (IsTrueShift = False) and (IsAlter = False) then
+      begin
+        if ((kbdllhs.vkCode = VK_F8) and (VoiceLauncherKey = 'CTRL+F8')) or
+           ((kbdllhs.vkCode = VK_F9) and (VoiceLauncherKey = 'CTRL+F9')) or
+           ((kbdllhs.vkCode = VK_F10) and (VoiceLauncherKey = 'CTRL+F10')) then
+        begin
+          AvroMainForm1.OpenVoiceTyping;
+          ShouldBlock := True;
+          goto ExitHere;
+        end;
       end;
     end
 
@@ -650,6 +674,22 @@ begin
           ShouldBlock := True;
           goto ExitHere;
         end;
+      end
+      else if (kbdllhs.vkCode = Ord('V')) and (VoiceEnabled = 'YES') and (VoiceLauncherKey = 'CTRL+SHIFT+V') and IsTrueShift and IsControl and (IsAlter = False) then
+      begin
+        ShouldBlock := True;
+        goto ExitHere;
+      end;
+
+      if (VoiceEnabled = 'YES') and IsControl and (IsTrueShift = False) and (IsAlter = False) then
+      begin
+        if ((kbdllhs.vkCode = VK_F8) and (VoiceLauncherKey = 'CTRL+F8')) or
+           ((kbdllhs.vkCode = VK_F9) and (VoiceLauncherKey = 'CTRL+F9')) or
+           ((kbdllhs.vkCode = VK_F10) and (VoiceLauncherKey = 'CTRL+F10')) then
+        begin
+          ShouldBlock := True;
+          goto ExitHere;
+        end;
       end;
     end;
 
@@ -657,10 +697,10 @@ begin
 
 ExitHere:
   if ShouldBlock = True then
-    LowLevelKeyboardProc := 1
+    Result := 1
   else
   begin
-    LowLevelKeyboardProc := CallNextHookEx(HookRetVal, nCode, wParam, lParam);
+    Result := CallNextHookEx(HookRetVal, nCode, wParam, lParam);
   end;
 
 end;

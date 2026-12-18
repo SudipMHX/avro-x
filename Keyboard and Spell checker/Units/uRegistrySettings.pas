@@ -87,6 +87,26 @@ var
   OutputIsBijoy:     string;
   ShowOutputwarning: string;
 
+  // Avro X Appearance & Shell Settings
+  AvroXThemeMode:            string;
+  AvroXAccentColor:          string;
+  AvroXGlassTransparency:    string;
+  AvroXGlassOpacity:         string;
+  AvroXReducedMotion:        string;
+  AvroXUIDensity:            string;
+  AvroXShowDashboardOnStart: string;
+
+  // Avro X Voice Typing Settings
+  VoiceEnabled:             string;
+  VoicePrimaryProvider:     string; // BROWSER | WINDOWS_SAPI | WHISPER_CPP
+  VoiceLanguage:            string; // bn-BD | en-US
+  VoiceAutoPunctuation:     string;
+  VoiceBrowserChoice:       string; // AUTO | CHROME | EDGE
+  VoiceCloudNoticeAccepted: string;
+  VoiceLauncherKey:         string; // CTRL+SHIFT+V | CTRL+F8 | CTRL+F9 | CTRL+F10 | NONE
+  VoiceWhisperExePath:      string;
+  VoiceWhisperModelPath:    string;
+
 procedure SaveUISettings;
 procedure LoadSettings;
 procedure ValidateSettings;
@@ -187,6 +207,26 @@ begin
   OutputIsBijoy := UpperCase(XML.GetValue('OutputIsBijoy', 'No'));
   ShowOutputwarning := UpperCase(XML.GetValue('ShowOutputwarning', 'Yes'));
 
+  // Avro X Appearance & Shell Settings
+  AvroXThemeMode := UpperCase(XML.GetValue('AvroXThemeMode', 'ADAPTIVE'));
+  AvroXAccentColor := XML.GetValue('AvroXAccentColor', '#0078D4');
+  AvroXGlassTransparency := UpperCase(XML.GetValue('AvroXGlassTransparency', 'YES'));
+  AvroXGlassOpacity := XML.GetValue('AvroXGlassOpacity', '234');
+  AvroXReducedMotion := UpperCase(XML.GetValue('AvroXReducedMotion', 'SYSTEM'));
+  AvroXUIDensity := UpperCase(XML.GetValue('AvroXUIDensity', 'COMFORTABLE'));
+  AvroXShowDashboardOnStart := UpperCase(XML.GetValue('AvroXShowDashboardOnStart', 'YES'));
+
+  // Avro X Voice Typing Settings
+  VoiceEnabled := UpperCase(XML.GetValue('VoiceEnabled', 'YES'));
+  VoicePrimaryProvider := UpperCase(XML.GetValue('VoicePrimaryProvider', 'BROWSER'));
+  VoiceLanguage := XML.GetValue('VoiceLanguage', 'bn-BD');
+  VoiceAutoPunctuation := UpperCase(XML.GetValue('VoiceAutoPunctuation', 'YES'));
+  VoiceBrowserChoice := UpperCase(XML.GetValue('VoiceBrowserChoice', 'AUTO'));
+  VoiceCloudNoticeAccepted := UpperCase(XML.GetValue('VoiceCloudNoticeAccepted', 'NO'));
+  VoiceLauncherKey := UpperCase(XML.GetValue('VoiceLauncherKey', 'CTRL+SHIFT+V'));
+  VoiceWhisperExePath := XML.GetValue('VoiceWhisperExePath', '');
+  VoiceWhisperModelPath := XML.GetValue('VoiceWhisperModelPath', '');
+
   XML.Free;
 
 end;
@@ -262,6 +302,26 @@ begin
   // Global Output settings
   XML.SetValue('OutputIsBijoy', OutputIsBijoy);
   XML.SetValue('ShowOutputwarning', ShowOutputwarning);
+
+  // Avro X Appearance & Shell Settings
+  XML.SetValue('AvroXThemeMode', AvroXThemeMode);
+  XML.SetValue('AvroXAccentColor', AvroXAccentColor);
+  XML.SetValue('AvroXGlassTransparency', AvroXGlassTransparency);
+  XML.SetValue('AvroXGlassOpacity', AvroXGlassOpacity);
+  XML.SetValue('AvroXReducedMotion', AvroXReducedMotion);
+  XML.SetValue('AvroXUIDensity', AvroXUIDensity);
+  XML.SetValue('AvroXShowDashboardOnStart', AvroXShowDashboardOnStart);
+
+  // Avro X Voice Typing Settings
+  XML.SetValue('VoiceEnabled', VoiceEnabled);
+  XML.SetValue('VoicePrimaryProvider', VoicePrimaryProvider);
+  XML.SetValue('VoiceLanguage', VoiceLanguage);
+  XML.SetValue('VoiceAutoPunctuation', VoiceAutoPunctuation);
+  XML.SetValue('VoiceBrowserChoice', VoiceBrowserChoice);
+  XML.SetValue('VoiceCloudNoticeAccepted', VoiceCloudNoticeAccepted);
+  XML.SetValue('VoiceLauncherKey', VoiceLauncherKey);
+  XML.SetValue('VoiceWhisperExePath', VoiceWhisperExePath);
+  XML.SetValue('VoiceWhisperModelPath', VoiceWhisperModelPath);
 
   XML.SaveXMLData;
   XML.Free;
@@ -346,6 +406,26 @@ begin
     OutputIsBijoy := UpperCase(Reg.ReadStringDef('OutputIsBijoy', 'No'));
     ShowOutputwarning := UpperCase(Reg.ReadStringDef('ShowOutputwarning', 'Yes'));
 
+    // Avro X Appearance & Shell Settings
+    AvroXThemeMode := UpperCase(Reg.ReadStringDef('AvroXThemeMode', 'ADAPTIVE'));
+    AvroXAccentColor := Reg.ReadStringDef('AvroXAccentColor', '#0078D4');
+    AvroXGlassTransparency := UpperCase(Reg.ReadStringDef('AvroXGlassTransparency', 'YES'));
+    AvroXGlassOpacity := Reg.ReadStringDef('AvroXGlassOpacity', '234');
+    AvroXReducedMotion := UpperCase(Reg.ReadStringDef('AvroXReducedMotion', 'SYSTEM'));
+    AvroXUIDensity := UpperCase(Reg.ReadStringDef('AvroXUIDensity', 'COMFORTABLE'));
+    AvroXShowDashboardOnStart := UpperCase(Reg.ReadStringDef('AvroXShowDashboardOnStart', 'YES'));
+
+    // Avro X Voice Typing Settings
+    VoiceEnabled := UpperCase(Reg.ReadStringDef('VoiceEnabled', 'YES'));
+    VoicePrimaryProvider := UpperCase(Reg.ReadStringDef('VoicePrimaryProvider', 'BROWSER'));
+    VoiceLanguage := Reg.ReadStringDef('VoiceLanguage', 'bn-BD');
+    VoiceAutoPunctuation := UpperCase(Reg.ReadStringDef('VoiceAutoPunctuation', 'YES'));
+    VoiceBrowserChoice := UpperCase(Reg.ReadStringDef('VoiceBrowserChoice', 'AUTO'));
+    VoiceCloudNoticeAccepted := UpperCase(Reg.ReadStringDef('VoiceCloudNoticeAccepted', 'NO'));
+    VoiceLauncherKey := UpperCase(Reg.ReadStringDef('VoiceLauncherKey', 'CTRL+SHIFT+V'));
+    VoiceWhisperExePath := Reg.ReadStringDef('VoiceWhisperExePath', '');
+    VoiceWhisperModelPath := Reg.ReadStringDef('VoiceWhisperModelPath', '');
+
   end;
 
   Reg.Free;
@@ -427,6 +507,26 @@ begin
     // Global Output settings
     Reg.WriteString('OutputIsBijoy', OutputIsBijoy);
     Reg.WriteString('ShowOutputwarning', ShowOutputwarning);
+
+    // Avro X Appearance & Shell Settings
+    Reg.WriteString('AvroXThemeMode', AvroXThemeMode);
+    Reg.WriteString('AvroXAccentColor', AvroXAccentColor);
+    Reg.WriteString('AvroXGlassTransparency', AvroXGlassTransparency);
+    Reg.WriteString('AvroXGlassOpacity', AvroXGlassOpacity);
+    Reg.WriteString('AvroXReducedMotion', AvroXReducedMotion);
+    Reg.WriteString('AvroXUIDensity', AvroXUIDensity);
+    Reg.WriteString('AvroXShowDashboardOnStart', AvroXShowDashboardOnStart);
+
+    // Avro X Voice Typing Settings
+    Reg.WriteString('VoiceEnabled', VoiceEnabled);
+    Reg.WriteString('VoicePrimaryProvider', VoicePrimaryProvider);
+    Reg.WriteString('VoiceLanguage', VoiceLanguage);
+    Reg.WriteString('VoiceAutoPunctuation', VoiceAutoPunctuation);
+    Reg.WriteString('VoiceBrowserChoice', VoiceBrowserChoice);
+    Reg.WriteString('VoiceCloudNoticeAccepted', VoiceCloudNoticeAccepted);
+    Reg.WriteString('VoiceLauncherKey', VoiceLauncherKey);
+    Reg.WriteString('VoiceWhisperExePath', VoiceWhisperExePath);
+    Reg.WriteString('VoiceWhisperModelPath', VoiceWhisperModelPath);
 
   end;
 
@@ -557,6 +657,40 @@ begin
     OutputIsBijoy := 'NO';
   if not((ShowOutputwarning = 'YES') or (ShowOutputwarning = 'NO')) then
     ShowOutputwarning := 'YES';
+
+  // Avro X Appearance & Shell Settings
+  if not((AvroXThemeMode = 'ADAPTIVE') or (AvroXThemeMode = 'LIGHT') or
+         (AvroXThemeMode = 'DARK') or (AvroXThemeMode = 'LIQUID_GLASS')) then
+    AvroXThemeMode := 'ADAPTIVE';
+  if Trim(AvroXAccentColor) = '' then
+    AvroXAccentColor := '#0078D4';
+  if not((AvroXGlassTransparency = 'YES') or (AvroXGlassTransparency = 'NO')) then
+    AvroXGlassTransparency := 'YES';
+  if (StrToIntDef(AvroXGlassOpacity, 0) < 185) or (StrToIntDef(AvroXGlassOpacity, 0) > 255) then
+    AvroXGlassOpacity := '234';
+  if not((AvroXReducedMotion = 'SYSTEM') or (AvroXReducedMotion = 'YES') or (AvroXReducedMotion = 'NO')) then
+    AvroXReducedMotion := 'SYSTEM';
+  if not((AvroXUIDensity = 'COMFORTABLE') or (AvroXUIDensity = 'COMPACT')) then
+    AvroXUIDensity := 'COMFORTABLE';
+  if not((AvroXShowDashboardOnStart = 'YES') or (AvroXShowDashboardOnStart = 'NO')) then
+    AvroXShowDashboardOnStart := 'YES';
+
+  // Avro X Voice Typing Settings
+  if not((VoiceEnabled = 'YES') or (VoiceEnabled = 'NO')) then
+    VoiceEnabled := 'YES';
+  if not((VoicePrimaryProvider = 'BROWSER') or (VoicePrimaryProvider = 'WINDOWS_SAPI') or (VoicePrimaryProvider = 'WHISPER_CPP')) then
+    VoicePrimaryProvider := 'BROWSER';
+  if not((VoiceLanguage = 'bn-BD') or (VoiceLanguage = 'en-US')) then
+    VoiceLanguage := 'bn-BD';
+  if not((VoiceAutoPunctuation = 'YES') or (VoiceAutoPunctuation = 'NO')) then
+    VoiceAutoPunctuation := 'YES';
+  if not((VoiceBrowserChoice = 'AUTO') or (VoiceBrowserChoice = 'CHROME') or (VoiceBrowserChoice = 'EDGE')) then
+    VoiceBrowserChoice := 'AUTO';
+  if not((VoiceCloudNoticeAccepted = 'YES') or (VoiceCloudNoticeAccepted = 'NO')) then
+    VoiceCloudNoticeAccepted := 'NO';
+  if not((VoiceLauncherKey = 'CTRL+SHIFT+V') or (VoiceLauncherKey = 'CTRL+F8') or
+         (VoiceLauncherKey = 'CTRL+F9') or (VoiceLauncherKey = 'CTRL+F10') or (VoiceLauncherKey = 'NONE')) then
+    VoiceLauncherKey := 'CTRL+SHIFT+V';
 end;
 
 { =============================================================================== }
