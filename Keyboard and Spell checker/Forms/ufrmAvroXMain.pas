@@ -329,6 +329,10 @@ type
       FBtnWinClose: TButton;
 
       procedure HeaderDragMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+      procedure FormMouseWheelHandler(Sender: TObject; Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+      procedure FormResizeHandler(Sender: TObject);
+      procedure LayoutHeaderButtons;
+      function CalcPageHeight(const APage: TPanel): Integer;
       procedure WinMinClick(Sender: TObject);
       procedure WinCloseClick(Sender: TObject);
       procedure NavRequestAnim(Sender: TObject);
@@ -624,6 +628,8 @@ begin
   FAnimTimer.Interval := 16;
   FAnimTimer.OnTimer := AnimTimerTick;
   FAnimTimer.Enabled := False;
+  OnResize := FormResizeHandler;
+  OnMouseWheel := FormMouseWheelHandler;
   try
     Font.Name := ResolveFontFamily;
     BuildExtendedPages;
@@ -671,6 +677,7 @@ begin
   Top := WA.Top + (WA.Height - Height) div 2;
 
   ApplyTheme;
+  LayoutHeaderButtons;
   RefreshFromAppState;
   AnimateWindowReveal(Self, 160);
 end;
@@ -813,6 +820,98 @@ begin
     ReleaseCapture;
     Perform(WM_SYSCOMMAND, $F012, 0);
   end;
+end;
+
+procedure TfrmAvroXMain.FormResizeHandler(Sender: TObject);
+begin
+  LayoutHeaderButtons;
+end;
+
+procedure TfrmAvroXMain.FormMouseWheelHandler(Sender: TObject; Shift: TShiftState; WheelDelta: Integer;
+  MousePos: TPoint; var Handled: Boolean);
+begin
+  if Assigned(sbContent) and sbContent.VertScrollBar.IsScrollBarVisible then
+  begin
+    sbContent.VertScrollBar.Position := sbContent.VertScrollBar.Position - (WheelDelta div 2);
+    Handled := True;
+  end;
+end;
+
+function TfrmAvroXMain.CalcPageHeight(const APage: TPanel): Integer;
+var
+  I, SumH: Integer;
+  Ctrl: TControl;
+begin
+  Result := 0;
+  if APage = nil then
+    Exit;
+  SumH := 0;
+  for I := 0 to APage.ControlCount - 1 do
+  begin
+    Ctrl := APage.Controls[I];
+    if Ctrl.Visible then
+    begin
+      Inc(SumH, Ctrl.Height);
+      if Ctrl.AlignWithMargins then
+        Inc(SumH, Ctrl.Margins.Top + Ctrl.Margins.Bottom)
+      else
+        Inc(SumH, MulDiv(12, CurrentPPI, 96));
+    end;
+  end;
+  Result := SumH + MulDiv(12, CurrentPPI, 96);
+end;
+
+procedure TfrmAvroXMain.LayoutHeaderButtons;
+var
+  W, Pad, Gap, BtnY, BtnH: Integer;
+  X: Integer;
+  function S(const V: Integer): Integer;
+  begin
+    Result := MulDiv(V, CurrentPPI, 96);
+  end;
+begin
+  if not Assigned(pnlTopBar) then
+    Exit;
+  W := pnlTopBar.ClientWidth;
+  if W <= S(320) then
+    Exit;
+
+  Pad := S(10);
+  Gap := S(4);
+  BtnY := S(12);
+  BtnH := S(28);
+  X := W - Pad;
+
+  if Assigned(FBtnWinClose) then
+  begin
+    Dec(X, S(28));
+    FBtnWinClose.SetBounds(X, BtnY, S(28), BtnH);
+    Dec(X, Gap);
+  end;
+  if Assigned(FBtnWinMin) then
+  begin
+    Dec(X, S(28));
+    FBtnWinMin.SetBounds(X, BtnY, S(28), BtnH);
+    Dec(X, S(8));
+  end;
+
+  Dec(X, S(64));
+  btnTopMinimizeTray.SetBounds(X, BtnY, S(64), BtnH);
+  Dec(X, Gap);
+
+  Dec(X, S(84));
+  btnTopTheme.SetBounds(X, BtnY, S(84), BtnH);
+  Dec(X, Gap);
+
+  Dec(X, S(84));
+  btnTopVoice.SetBounds(X, BtnY, S(84), BtnH);
+  Dec(X, Gap);
+
+  Dec(X, S(94));
+  btnTopModeToggle.SetBounds(X, BtnY, S(94), BtnH);
+
+  lblPageDesc.Left := S(16);
+  lblPageDesc.Width := X - S(24);
 end;
 
 procedure TfrmAvroXMain.WinMinClick(Sender: TObject);
@@ -1042,6 +1141,20 @@ begin
   pageShortcuts.Visible := PageIndex = 10;
 
   sbContent.VertScrollBar.Position := 0;
+  case PageIndex of
+    0: pageDashboard.Height := CalcPageHeight(pageDashboard);
+    1: pageTyping.Height := CalcPageHeight(pageTyping);
+    2: pageVoice.Height := CalcPageHeight(pageVoice);
+    3: pageLayouts.Height := CalcPageHeight(pageLayouts);
+    4: pageAppearance.Height := CalcPageHeight(pageAppearance);
+    5: pageSettings.Height := CalcPageHeight(pageSettings);
+    6: pageAbout.Height := CalcPageHeight(pageAbout);
+    7: pageThemes.Height := CalcPageHeight(pageThemes);
+    8: pageFloatingBar.Height := CalcPageHeight(pageFloatingBar);
+    9: pageSpellChecker.Height := CalcPageHeight(pageSpellChecker);
+    10: pageShortcuts.Height := CalcPageHeight(pageShortcuts);
+  end;
+  sbContent.Realign;
 
   case PageIndex of
     0:
@@ -1904,15 +2017,20 @@ begin
 end;
 
 procedure TfrmAvroXMain.BuildExtendedPages;
+  function S(const V: Integer): Integer;
+  begin
+    Result := MulDiv(V, CurrentPPI, 96);
+  end;
+
   function MakeNavBtn(const ATag, ATop: Integer; const ACaption: string): TAvroNavButton;
   begin
     Result := TAvroNavButton.Create(Self);
     Result.Parent := pnlSidebar;
     Result.Align := alTop;
-    Result.Top := ATop;
-    Result.Height := 27;
+    Result.Top := S(ATop);
+    Result.Height := S(27);
     Result.AlignWithMargins := True;
-    Result.Margins.SetBounds(2, 1, 2, 1);
+    Result.Margins.SetBounds(S(2), S(1), S(2), S(1));
     Result.Tag := ATag;
     Result.Caption := ACaption;
     Result.OnClick := NavButtonClick;
@@ -1923,10 +2041,10 @@ procedure TfrmAvroXMain.BuildExtendedPages;
   begin
     Result := TPanel.Create(Self);
     Result.Parent := sbContent;
-    Result.Left := 14;
-    Result.Top := 10;
-    Result.Width := 608;
-    Result.Height := AHeight;
+    Result.Left := S(14);
+    Result.Top := S(10);
+    Result.Width := S(608);
+    Result.Height := S(AHeight);
     Result.Align := alTop;
     Result.BevelOuter := bvNone;
     Result.Visible := False;
@@ -1939,19 +2057,19 @@ procedure TfrmAvroXMain.BuildExtendedPages;
     Result := TPanel.Create(Self);
     Result.Parent := ParentPage;
     Result.Left := 0;
-    Result.Top := ATop;
-    Result.Width := 608;
-    Result.Height := AHeight;
+    Result.Top := S(ATop);
+    Result.Width := S(608);
+    Result.Height := S(AHeight);
     Result.Align := alTop;
     Result.BevelOuter := bvNone;
 
     Lbl := TLabel.Create(Self);
     Lbl.Parent := Result;
-    Lbl.Left := 18;
-    Lbl.Top := 13;
+    Lbl.Left := S(18);
+    Lbl.Top := S(13);
     Lbl.Caption := ATitle;
     Lbl.Font.Name := ResolveFontFamily;
-    Lbl.Font.Height := -14;
+    Lbl.Font.Height := -S(14);
     Lbl.Font.Style := [fsBold];
   end;
 
@@ -1959,8 +2077,8 @@ procedure TfrmAvroXMain.BuildExtendedPages;
   begin
     Result := TLabel.Create(Self);
     Result.Parent := AParent;
-    Result.Left := ALeft;
-    Result.Top := ATop;
+    Result.Left := S(ALeft);
+    Result.Top := S(ATop);
     Result.Caption := ACaption;
   end;
 
@@ -1970,10 +2088,10 @@ procedure TfrmAvroXMain.BuildExtendedPages;
     Result := TButton.Create(Self);
     Result.Parent := AParent;
     Result.Tag := ATag;
-    Result.Left := ALeft;
-    Result.Top := ATop;
-    Result.Width := AWidth;
-    Result.Height := AHeight;
+    Result.Left := S(ALeft);
+    Result.Top := S(ATop);
+    Result.Width := S(AWidth);
+    Result.Height := S(AHeight);
     Result.Caption := ACaption;
     Result.OnClick := OnClickProc;
   end;
@@ -2002,8 +2120,6 @@ begin
 
   FBtnWinMin := TButton.Create(Self);
   FBtnWinMin.Parent := pnlTopBar;
-  FBtnWinMin.SetBounds(582, 12, 30, 28);
-  FBtnWinMin.Anchors := [akTop, akRight];
   FBtnWinMin.Caption := '-';
   FBtnWinMin.Hint := 'Minimize';
   FBtnWinMin.ShowHint := True;
@@ -2011,12 +2127,12 @@ begin
 
   FBtnWinClose := TButton.Create(Self);
   FBtnWinClose.Parent := pnlTopBar;
-  FBtnWinClose.SetBounds(616, 12, 30, 28);
-  FBtnWinClose.Anchors := [akTop, akRight];
   FBtnWinClose.Caption := 'X';
   FBtnWinClose.Hint := 'Hide to Tray';
   FBtnWinClose.ShowHint := True;
   FBtnWinClose.OnClick := WinCloseClick;
+
+  LayoutHeaderButtons;
 
   // 1. Accessible left-aligned sidebar navigation buttons (in display order)
   FNavBtns[0]  := MakeNavBtn(0,  64,  'Dashboard');
@@ -2031,28 +2147,31 @@ begin
   FNavBtns[9]  := MakeNavBtn(5,  334, 'Startup && Behavior');
   FNavBtns[10] := MakeNavBtn(6,  364, 'About Avro X');
 
-  // 2. Extend pageAppearance with Window Effect / Corner Radius / Font Scale
-  cardAppBackdrop := MakeCard(pageAppearance, 322, 132, 'Windows 11 Material, Corners & Scale');
-  MakeLabel(cardAppBackdrop, 18, 48, 'Window Effect:');
+  // 2. Extend pageAppearance with Window Effect / Corner Radius / Font Scale (all fits cleanly!)
+  lblGlassStatus.Top := S(254);
+  cardAppTheme.Height := S(286);
+  cardAppBackdrop := MakeCard(pageAppearance, 298, 124, 'Windows 11 Material, Corners & Scale');
+  MakeLabel(cardAppBackdrop, 18, 46, 'Window Effect:');
   cmbWindowEffect := TComboBox.Create(Self);
   cmbWindowEffect.Parent := cardAppBackdrop;
-  cmbWindowEffect.SetBounds(132, 45, 174, 27);
+  cmbWindowEffect.SetBounds(S(132), S(43), S(174), S(27));
   cmbWindowEffect.Style := csDropDownList;
   cmbWindowEffect.OnChange := AppearanceControlChange;
 
-  MakeLabel(cardAppBackdrop, 314, 48, 'Corners:');
+  MakeLabel(cardAppBackdrop, 314, 46, 'Corners:');
   cmbCornerRadius := TComboBox.Create(Self);
   cmbCornerRadius.Parent := cardAppBackdrop;
-  cmbCornerRadius.SetBounds(392, 45, 190, 27);
+  cmbCornerRadius.SetBounds(S(392), S(43), S(190), S(27));
   cmbCornerRadius.Style := csDropDownList;
   cmbCornerRadius.OnChange := AppearanceControlChange;
 
-  MakeLabel(cardAppBackdrop, 18, 88, 'Interface Scale:');
+  MakeLabel(cardAppBackdrop, 18, 84, 'Interface Scale:');
   cmbFontScale := TComboBox.Create(Self);
   cmbFontScale.Parent := cardAppBackdrop;
-  cmbFontScale.SetBounds(132, 85, 174, 27);
+  cmbFontScale.SetBounds(S(132), S(81), S(174), S(27));
   cmbFontScale.Style := csDropDownList;
   cmbFontScale.OnChange := AppearanceControlChange;
+  pageAppearance.Height := S(438);
 
   // 3. Page 7: Themes & Gradient Studio
   pageThemes := MakePage(480);
@@ -2061,7 +2180,7 @@ begin
   MakeLabel(cardThemeEngine, 18, 48, 'Active Theme:');
   cmbThemeModeMirror := TComboBox.Create(Self);
   cmbThemeModeMirror.Parent := cardThemeEngine;
-  cmbThemeModeMirror.SetBounds(118, 45, 206, 27);
+  cmbThemeModeMirror.SetBounds(S(118), S(45), S(206), S(27));
   cmbThemeModeMirror.Style := csDropDownList;
   cmbThemeModeMirror.OnChange := AppearanceControlChange;
 
@@ -2086,42 +2205,42 @@ begin
   MakeLabel(cardThemeEngine, 18, 242, 'Gradient Start:');
   pnlGradStartSwatch := TPanel.Create(Self);
   pnlGradStartSwatch.Parent := cardThemeEngine;
-  pnlGradStartSwatch.SetBounds(118, 238, 32, 26);
+  pnlGradStartSwatch.SetBounds(S(118), S(238), S(32), S(26));
   pnlGradStartSwatch.BevelOuter := bvNone;
   MakeBtn(cardThemeEngine, 0, 158, 238, 112, 26, 'Pick Start...', PickGradStartClick);
 
   MakeLabel(cardThemeEngine, 304, 242, 'Gradient End:');
   pnlGradEndSwatch := TPanel.Create(Self);
   pnlGradEndSwatch.Parent := cardThemeEngine;
-  pnlGradEndSwatch.SetBounds(398, 238, 32, 26);
+  pnlGradEndSwatch.SetBounds(S(398), S(238), S(32), S(26));
   pnlGradEndSwatch.BevelOuter := bvNone;
   MakeBtn(cardThemeEngine, 0, 438, 238, 112, 26, 'Pick End...', PickGradEndClick);
 
   MakeLabel(cardThemeEngine, 18, 278, 'Live Surface Preview:');
   pbThemePreview := TPaintBox.Create(Self);
   pbThemePreview.Parent := cardThemeEngine;
-  pbThemePreview.SetBounds(18, 302, 564, 136);
+  pbThemePreview.SetBounds(S(18), S(302), S(564), S(136));
   pbThemePreview.OnPaint := ThemePreviewPaint;
 
   // 4. Page 8: Floating Toolbar (4-button capsule configuration)
-  pageFloatingBar := MakePage(276);
-  cardFloatControls := MakeCard(pageFloatingBar, 0, 240, 'Floating Language & Voice Capsule');
+  pageFloatingBar := MakePage(266);
+  cardFloatControls := MakeCard(pageFloatingBar, 0, 248, 'Floating Language & Voice Capsule');
   chkTopBarVoiceIcon := TCheckBox.Create(Self);
   chkTopBarVoiceIcon.Parent := cardFloatControls;
-  chkTopBarVoiceIcon.SetBounds(18, 46, 460, 22);
+  chkTopBarVoiceIcon.SetBounds(S(18), S(44), S(460), S(22));
   chkTopBarVoiceIcon.Caption := 'Show Microphone / Voice Typing button on Floating TopBar';
   chkTopBarVoiceIcon.OnClick := FloatingBarControlChange;
 
   chkTopBarTransparent := TCheckBox.Create(Self);
   chkTopBarTransparent.Parent := cardFloatControls;
-  chkTopBarTransparent.SetBounds(18, 72, 460, 22);
+  chkTopBarTransparent.SetBounds(S(18), S(72), S(460), S(22));
   chkTopBarTransparent.Caption := 'Auto-transparent Floating Capsule when idle';
   chkTopBarTransparent.OnClick := FloatingBarControlChange;
 
   lblTopBarOpacity := MakeLabel(cardFloatControls, 18, 102, 'Idle Capsule Opacity:');
   tbTopBarOpacity := TTrackBar.Create(Self);
   tbTopBarOpacity.Parent := cardFloatControls;
-  tbTopBarOpacity.SetBounds(168, 98, 228, 26);
+  tbTopBarOpacity.SetBounds(S(168), S(98), S(228), S(26));
   tbTopBarOpacity.Min := 80;
   tbTopBarOpacity.Max := 255;
   tbTopBarOpacity.Frequency := 25;
@@ -2131,83 +2250,81 @@ begin
   MakeBtn(cardFloatControls, 0, 18, 134, 176, 30, 'Show / Hide TopBar', btnDashTopBarClick);
   MakeBtn(cardFloatControls, 0, 204, 134, 192, 30, 'Dock TopBar to Top Edge', FloatingDockTopClick);
 
-  lblFloatInfo := MakeLabel(cardFloatControls, 18, 174,
+  lblFloatInfo := MakeLabel(cardFloatControls, 18, 176,
     'Floating capsule displays Logo, Language, Voice, and Settings with edge clamping and DPI scaling.');
   lblFloatInfo.AutoSize := False;
-  lblFloatInfo.Width := 560;
-  lblFloatInfo.Height := 34;
+  lblFloatInfo.Width := S(560);
+  lblFloatInfo.Height := S(48);
   lblFloatInfo.WordWrap := True;
 
-  pageAppearance.Height := 466;
-
   // 5. Page 9: Spell Checker
-  pageSpellChecker := MakePage(372);
-  cardSpellOptions := MakeCard(pageSpellChecker, 0, 342, 'Bangla Spell Checker Preferences');
+  pageSpellChecker := MakePage(342);
+  cardSpellOptions := MakeCard(pageSpellChecker, 0, 322, 'Bangla Spell Checker Preferences');
 
   chkSpellIgnoreNumber := TCheckBox.Create(Self);
   chkSpellIgnoreNumber.Parent := cardSpellOptions;
-  chkSpellIgnoreNumber.SetBounds(18, 46, 420, 22);
+  chkSpellIgnoreNumber.SetBounds(S(18), S(46), S(420), S(22));
   chkSpellIgnoreNumber.Caption := 'Ignore words containing numbers';
   chkSpellIgnoreNumber.OnClick := SpellControlChange;
 
   chkSpellIgnoreSingle := TCheckBox.Create(Self);
   chkSpellIgnoreSingle.Parent := cardSpellOptions;
-  chkSpellIgnoreSingle.SetBounds(18, 76, 420, 22);
+  chkSpellIgnoreSingle.SetBounds(S(18), S(76), S(420), S(22));
   chkSpellIgnoreSingle.Caption := 'Ignore single-character words';
   chkSpellIgnoreSingle.OnClick := SpellControlChange;
 
   chkSpellIgnoreAncient := TCheckBox.Create(Self);
   chkSpellIgnoreAncient.Parent := cardSpellOptions;
-  chkSpellIgnoreAncient.SetBounds(18, 106, 420, 22);
+  chkSpellIgnoreAncient.SetBounds(S(18), S(106), S(420), S(22));
   chkSpellIgnoreAncient.Caption := 'Ignore archaic / ancient Bangla spellings';
   chkSpellIgnoreAncient.OnClick := SpellControlChange;
 
   chkSpellIgnoreAssamese := TCheckBox.Create(Self);
   chkSpellIgnoreAssamese.Parent := cardSpellOptions;
-  chkSpellIgnoreAssamese.SetBounds(18, 136, 420, 22);
+  chkSpellIgnoreAssamese.SetBounds(S(18), S(136), S(420), S(22));
   chkSpellIgnoreAssamese.Caption := 'Ignore Assamese characters';
   chkSpellIgnoreAssamese.OnClick := SpellControlChange;
 
   chkSpellFullSuggestion := TCheckBox.Create(Self);
   chkSpellFullSuggestion.Parent := cardSpellOptions;
-  chkSpellFullSuggestion.SetBounds(18, 166, 460, 22);
+  chkSpellFullSuggestion.SetBounds(S(18), S(166), S(460), S(22));
   chkSpellFullSuggestion.Caption := 'Generate full dictionary suggestion list (more thorough)';
   chkSpellFullSuggestion.OnClick := SpellControlChange;
 
   MakeBtn(cardSpellOptions, 0, 18, 206, 210, 32, 'Open Avro Spell Checker', btnDashSpellCheckerClick);
-  lblSpellNote := MakeLabel(cardSpellOptions, 18, 254,
+  lblSpellNote := MakeLabel(cardSpellOptions, 18, 250,
     'Changes sync directly with HKCU\Software\OmicronLab\Avro Spell Checker used by AvroSpell.dll.');
   lblSpellNote.AutoSize := False;
-  lblSpellNote.Width := 560;
-  lblSpellNote.Height := 34;
+  lblSpellNote.Width := S(560);
+  lblSpellNote.Height := S(48);
   lblSpellNote.WordWrap := True;
 
   // 6. Page 10: Shortcuts (reparents hotkey controls cleanly from cardTypOutput)
-  pageShortcuts := MakePage(360);
+  pageShortcuts := MakePage(320);
   cardShortcuts := MakeCard(pageShortcuts, 0, 290, 'Global Hotkeys & Shortcuts');
   lblHotkeysTitle.Parent := cardShortcuts;
   lblHotkeysTitle.Caption := 'Customize global shortcuts (changes apply immediately):';
-  lblHotkeysTitle.Top := 44;
+  lblHotkeysTitle.Top := S(44);
 
   lblModeKey.Parent := cardShortcuts;
-  lblModeKey.Top := 76;
+  lblModeKey.Top := S(76);
   cmbModeSwitchKey.Parent := cardShortcuts;
-  cmbModeSwitchKey.Top := 100;
+  cmbModeSwitchKey.Top := S(100);
 
   lblOutputKey.Parent := cardShortcuts;
-  lblOutputKey.Top := 76;
+  lblOutputKey.Top := S(76);
   cmbOutputSwitchKey.Parent := cardShortcuts;
-  cmbOutputSwitchKey.Top := 100;
+  cmbOutputSwitchKey.Top := S(100);
 
   lblSpellerKey.Parent := cardShortcuts;
-  lblSpellerKey.Top := 76;
+  lblSpellerKey.Top := S(76);
   cmbSpellerKey.Parent := cardShortcuts;
-  cmbSpellerKey.Top := 100;
+  cmbSpellerKey.Top := S(100);
 
   lblVoiceKey.Parent := cardShortcuts;
-  lblVoiceKey.Top := 76;
+  lblVoiceKey.Top := S(76);
   cmbVoiceKey.Parent := cardShortcuts;
-  cmbVoiceKey.Top := 100;
+  cmbVoiceKey.Top := S(100);
 
   lblShortcutRef := MakeLabel(cardShortcuts, 18, 148,
     'Built-in Shortcuts:' + #13#10 +
@@ -2216,75 +2333,79 @@ begin
     '  - Launch Spell Checker: Ctrl + Speller key (default Ctrl+F7)' + #13#10 +
     '  - Toggle Voice Typing Panel: Selected Voice Typing hotkey (default Ctrl+Shift+V)');
   lblShortcutRef.AutoSize := False;
-  lblShortcutRef.Width := 560;
-  lblShortcutRef.Height := 112;
+  lblShortcutRef.Width := S(560);
+  lblShortcutRef.Height := S(116);
   lblShortcutRef.WordWrap := True;
 
   lblTypOutputTitle.Caption := 'Output Encoding';
-  cardTypOutput.Height := 90;
+  cardTypOutput.Height := S(92);
 
-  // 7. Extend Phonetic card with Follow Caret & Dictionary Learning
-  cardTypPhonetic.Height := 274;
+  // 7. Extend Phonetic card with Follow Caret & Dictionary Learning cleanly below row 3
+  cardTypPhonetic.Height := S(260);
   chkFollowCaret := TCheckBox.Create(Self);
   chkFollowCaret.Parent := cardTypPhonetic;
-  chkFollowCaret.SetBounds(18, 136, 274, 22);
-  chkFollowCaret.Caption := 'Candidate window follows cursor (caret)';
+  chkFollowCaret.SetBounds(S(18), S(138), S(274), S(22));
+  chkFollowCaret.Caption := 'Candidate window follows caret';
   chkFollowCaret.OnClick := TypingControlChange;
 
   chkAddToPhoneticDict := TCheckBox.Create(Self);
   chkAddToPhoneticDict.Parent := cardTypPhonetic;
-  chkAddToPhoneticDict.SetBounds(304, 136, 274, 22);
-  chkAddToPhoneticDict.Caption := 'Learn custom words in Phonetic dictionary';
+  chkAddToPhoneticDict.SetBounds(S(304), S(138), S(274), S(22));
+  chkAddToPhoneticDict.Caption := 'Learn custom words in dictionary';
   chkAddToPhoneticDict.OnClick := TypingControlChange;
 
-  lblPhoneticMode.Top := 178;
-  cmbPhoneticMode.Top := 175;
-  btnManageAutoCorrect.Top := 218;
-  pageTyping.Height := 610;
+  lblPhoneticMode.Top := S(178);
+  cmbPhoneticMode.Top := S(174);
+  btnManageAutoCorrect.Top := S(214);
 
-  // 8. Extend Keyboard Layouts page with Layout Viewer Preferences card
-  cardLayoutsList.Height := 380;
-  cardLayoutViewerPrefs := MakeCard(pageLayouts, 392, 126, 'Layout Viewer Preferences');
+  // 8. Compact Keyboard Layouts card + Layout Viewer Preferences card (fits cleanly in 1 view!)
+  lstLayouts.Height := S(210);
+  cardLayoutsList.Height := S(296);
+  cardLayoutViewerPrefs := MakeCard(pageLayouts, 308, 120, 'Layout Viewer Preferences');
   chkLayoutViewerTop := TCheckBox.Create(Self);
   chkLayoutViewerTop.Parent := cardLayoutViewerPrefs;
-  chkLayoutViewerTop.SetBounds(18, 46, 274, 22);
+  chkLayoutViewerTop.SetBounds(S(18), S(44), S(274), S(22));
   chkLayoutViewerTop.Caption := 'Keep Layout Viewer always on top';
   chkLayoutViewerTop.OnClick := LayoutViewerPrefChange;
 
   chkLayoutViewerSavePos := TCheckBox.Create(Self);
   chkLayoutViewerSavePos.Parent := cardLayoutViewerPrefs;
-  chkLayoutViewerSavePos.SetBounds(304, 46, 274, 22);
+  chkLayoutViewerSavePos.SetBounds(S(304), S(44), S(274), S(22));
   chkLayoutViewerSavePos.Caption := 'Remember Layout Viewer position';
   chkLayoutViewerSavePos.OnClick := LayoutViewerPrefChange;
 
-  MakeLabel(cardLayoutViewerPrefs, 18, 82, 'Viewer Scale:');
+  MakeLabel(cardLayoutViewerPrefs, 18, 80, 'Viewer Scale:');
   cmbLayoutViewerSize := TComboBox.Create(Self);
   cmbLayoutViewerSize.Parent := cardLayoutViewerPrefs;
-  cmbLayoutViewerSize.SetBounds(126, 78, 130, 27);
+  cmbLayoutViewerSize.SetBounds(S(126), S(76), S(130), S(27));
   cmbLayoutViewerSize.Style := csDropDownList;
   cmbLayoutViewerSize.Items.Add('60%');
   cmbLayoutViewerSize.Items.Add('80%');
   cmbLayoutViewerSize.Items.Add('100%');
   cmbLayoutViewerSize.Items.Add('120%');
   cmbLayoutViewerSize.OnChange := LayoutViewerPrefChange;
-  pageLayouts.Height := 536;
 
-  // 9. Add Original Avro Creator & Contributors Credit Card to About Page
-  cardAboutCredits := MakeCard(pageAbout, 244, 260, 'Original Avro Keyboard Creator & Credits');
-  lblAboutCreditsBody := MakeLabel(cardAboutCredits, 18, 44,
-    'Original Creator & Lead Architect (Avro Keyboard):' + #13#10 +
-    '  Mehdi Hasan Khan (OmicronLab)' + #13#10 + #13#10 +
-    'Core Upstream Engineering & Bangla Dictionary Team:' + #13#10 +
-    '  M.M. Rifat-Un-Nabi (Keyboard Hook, Font Fixer, IComplex) | Md. Tanbin Islam Siyam (Fonts & Artwork)' + #13#10 +
-    '  Jayed Ahsan Saad (Delphi Modernization) | Raiyan Kamal | Sumaiya Nazmun | Nipon Haque | Shabab Mustafa' + #13#10 + #13#10 +
+  // 9. Compact About Hero + Original Avro Creator & Contributors Credit Card (fits cleanly!)
+  btnAboutCheckUpdate.Top := S(146);
+  btnAboutReleases.Top := S(146);
+  btnAboutGitHub.Top := S(146);
+  btnAboutPortfolio.Top := S(146);
+  lblAboutUpdateStatus.Top := S(110);
+  cardAboutHero.Height := S(194);
+
+  cardAboutCredits := MakeCard(pageAbout, 206, 250, 'Original Avro Keyboard Creator & Credits');
+  lblAboutCreditsBody := MakeLabel(cardAboutCredits, 18, 40,
+    'Original Creator: Mehdi Hasan Khan (OmicronLab)' + #13#10 +
+    'Core Contributors: M.M. Rifat-Un-Nabi (Keyboard Hook, Font Fixer, IComplex),' + #13#10 +
+    '  Md. Tanbin Islam Siyam (Fonts & Art), Jayed Ahsan Saad (Delphi),' + #13#10 +
+    '  Raiyan Kamal, Sumaiya Nazmun, Nipon Haque & Shabab Mustafa.' + #13#10 +
     'Avro X Modernization: Mahatab Hossen Sudip (github.com/SudipMHX)' + #13#10 +
-    'Upstream Repository: github.com/mugli/Avro-Keyboard | Copyright (c) OmicronLab (MPL-2.0)');
+    'Upstream: github.com/mugli/Avro-Keyboard | MPL-2.0 (c) OmicronLab');
   lblAboutCreditsBody.AutoSize := False;
-  lblAboutCreditsBody.Width := 564;
-  lblAboutCreditsBody.Height := 160;
+  lblAboutCreditsBody.Width := S(564);
+  lblAboutCreditsBody.Height := S(156);
   lblAboutCreditsBody.WordWrap := True;
-  MakeBtn(cardAboutCredits, 0, 18, 212, 216, 32, 'Visit OmicronLab (Original)', AboutOmicronLabClick);
-  pageAbout.Height := 524;
+  MakeBtn(cardAboutCredits, 0, 18, 204, 218, 32, 'Visit OmicronLab (Original)', AboutOmicronLabClick);
 end;
 
 procedure TfrmAvroXMain.ThemePreviewPaint(Sender: TObject);

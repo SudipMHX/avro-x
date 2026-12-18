@@ -22,6 +22,7 @@ uses
   Forms,
   Dialogs,
   ExtCtrls,
+  ImgList,
   Menus,
   DateUtils,
   SHELLAPI;
@@ -170,6 +171,7 @@ type
       FVoiceBlinkOn: Boolean;
       FVoicePopup:  TPopupMenu;
       FLogoPopup:   TPopupMenu;
+      FLogoImages:  TImageList;
       FFadeTimer:   TTimer;
       FTargetAlpha: Byte;
 
@@ -1082,7 +1084,7 @@ begin
 end;
 
 procedure TTopBar.BuildLogoQuickMenu;
-  procedure AddItem(const ACaption: string; const ATag: Integer);
+  procedure AddItem(const ACaption: string; const ATag, IconPageTag: Integer);
   var
     Mi: TMenuItem;
   begin
@@ -1090,19 +1092,37 @@ procedure TTopBar.BuildLogoQuickMenu;
     Mi.Caption := ACaption;
     Mi.Tag := ATag;
     if ACaption <> '-' then
+    begin
+      AddVectorIconToImageList(FLogoImages, IconPageTag, AvroTheme.Palette.TextPrimary);
+      Mi.ImageIndex := FLogoImages.Count - 1;
       Mi.OnClick := LogoQuickItemClick;
+    end;
     FLogoPopup.Items.Add(Mi);
   end;
+var
+  IconSz: Integer;
 begin
   if FLogoPopup = nil then
     FLogoPopup := TPopupMenu.Create(Self);
+  if FLogoImages = nil then
+  begin
+    FLogoImages := TImageList.Create(Self);
+    FLogoImages.ColorDepth := cd32Bit;
+    FLogoImages.DrawingStyle := dsTransparent;
+  end;
+  IconSz := MulDiv(16, CurrentPPI, 96);
+  FLogoImages.Width := IconSz;
+  FLogoImages.Height := IconSz;
+  FLogoImages.Clear;
+  FLogoPopup.Images := FLogoImages;
+
   FLogoPopup.Items.Clear;
-  AddItem('Dashboard', 0);
-  AddItem('Themes', 7);
-  AddItem('Settings', 5);
-  AddItem('-', 0);
-  AddItem('Tray', -1);
-  AddItem('Exit', -2);
+  AddItem('Dashboard', 0, 0);
+  AddItem('Themes', 7, 7);
+  AddItem('Settings', 5, 5);
+  AddItem('-', 0, -1);
+  AddItem('Jump to Tray', -1, 11);
+  AddItem('Exit', -2, 12);
 end;
 
 procedure TTopBar.LogoQuickItemClick(Sender: TObject);
