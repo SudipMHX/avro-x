@@ -749,18 +749,12 @@ end;
 procedure TTopBar.Paint;
 var
   P: TAvroThemePalette;
-  FillCol, BorderCol: TColor;
 begin
   P := AvroTheme.Palette;
-  if P.UseGradient then
-    FillCol := BlendColors(P.WindowBg, P.GradientStart, 0.14)
-  else
-    FillCol := P.WindowBg;
-  BorderCol := P.BorderHighlight;
-
   Canvas.Brush.Color := P.WindowBg;
   Canvas.FillRect(ClientRect);
-  DrawRoundedPill(Canvas, ClientRect, FillCol, BorderCol, 9.0);
+  Draw2050GlassCapsule(Canvas, ClientRect, P.WindowBg, P.GradientStart, P.GradientEnd,
+    P.BorderHighlight, P.UseGradient, P.IsDark, 10.0);
 end;
 
 procedure TTopBar.LayoutModernBar;
@@ -774,15 +768,15 @@ begin
 
   HideLegacyControls;
 
-  Pad := MulDiv(6, CurrentPPI, 96);
-  Gap := MulDiv(4, CurrentPPI, 96);
-  BtnH := MulDiv(28, CurrentPPI, 96);
-  FormH := MulDiv(38, CurrentPPI, 96);
+  Pad := MulDiv(5, CurrentPPI, 96);
+  Gap := MulDiv(3, CurrentPPI, 96);
+  BtnH := MulDiv(24, CurrentPPI, 96);
+  FormH := MulDiv(32, CurrentPPI, 96);
   TopY := (FormH - BtnH) div 2;
 
-  LogoW := MulDiv(30, CurrentPPI, 96);
-  LangW := MulDiv(52, CurrentPPI, 96);
-  ToolW := MulDiv(30, CurrentPPI, 96);
+  LogoW := MulDiv(26, CurrentPPI, 96);
+  LangW := MulDiv(46, CurrentPPI, 96);
+  ToolW := MulDiv(26, CurrentPPI, 96);
   ShowVoice := UpperCase(TopBarVoiceIcon) <> 'NO';
 
   X := Pad;
@@ -848,12 +842,7 @@ begin
   IsHover := FHoverTag = TagIdx;
   IsDown := FDownTag = TagIdx;
 
-  // Parent bar fill
-  if P.UseGradient then
-    C.Brush.Color := BlendColors(P.WindowBg, P.GradientStart, 0.14)
-  else
-    C.Brush.Color := P.WindowBg;
-  C.FillRect(R);
+  // Parent FormPaint already draws the seamless 2050 glass capsule behind controls.
 
   case TagIdx of
     1: // Logo (original Avro icon)

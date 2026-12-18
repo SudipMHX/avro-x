@@ -41,7 +41,6 @@ call :waitforfile build\Avro_Keyboard.exe
 call :waitforfile build\AvroSpell.dll
 call :waitforfile build\Avro_Spell_Checker.exe
 call :waitforfile build\LayoutEditor.exe
-call :waitforfile build\SkinDesigner.exe
 call :waitforfile build\Unicode_to_Bijoy.exe
 
 echo Found all, waiting 2 seconds more...
@@ -55,7 +54,6 @@ if errorlevel 1 goto failed
 move /y Avro_Keyboard.exe "Avro Keyboard.exe"
 move /y Avro_Spell_Checker.exe "Avro Spell Checker.exe"
 move /y LayoutEditor.exe "Layout Editor.exe"
-move /y SkinDesigner.exe "Skin Designer.exe"
 move /y Unicode_to_Bijoy.exe "Unicode to Bijoy.exe"
 if errorlevel 1 goto failed
 

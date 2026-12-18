@@ -2,14 +2,14 @@ object frmAvroXMain: TfrmAvroXMain
   Left = 0
   Top = 0
   Caption = 'Avro X - Bangla Typing, Reimagined.'
-  ClientHeight = 620
-  ClientWidth = 960
+  ClientHeight = 520
+  ClientWidth = 840
   Color = clWindow
-  Constraints.MinHeight = 520
-  Constraints.MinWidth = 820
+  Constraints.MinHeight = 460
+  Constraints.MinWidth = 760
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
-  Font.Height = -14
+  Font.Height = -13
   Font.Name = 'Segoe UI'
   Font.Style = []
   Position = poScreenCenter
@@ -17,54 +17,56 @@ object frmAvroXMain: TfrmAvroXMain
   OnCreate = FormCreate
   OnDestroy = FormDestroy
   OnShow = FormShow
-  TextHeight = 19
+  TextHeight = 17
   object pnlSidebar: TPanel
     Left = 0
     Top = 0
-    Width = 224
-    Height = 680
+    Width = 180
+    Height = 520
     Align = alLeft
     BevelOuter = bvNone
-    Padding.Left = 10
-    Padding.Top = 10
-    Padding.Right = 10
-    Padding.Bottom = 10
+    Padding.Left = 8
+    Padding.Top = 8
+    Padding.Right = 8
+    Padding.Bottom = 8
     TabOrder = 0
     object pnlBrand: TPanel
-      Left = 10
-      Top = 10
-      Width = 204
-      Height = 66
+      Left = 8
+      Top = 8
+      Width = 164
+      Height = 54
       Align = alTop
       BevelOuter = bvNone
       TabOrder = 0
       object imgBrandLogo: TImage
-        Left = 6
-        Top = 14
-        Width = 38
-        Height = 38
+        Left = 4
+        Top = 10
+        Width = 34
+        Height = 34
         Center = True
         Proportional = True
+        Stretch = True
+        Transparent = True
       end
       object lblBrandTitle: TLabel
-        Left = 52
-        Top = 8
-        Width = 84
-        Height = 28
+        Left = 44
+        Top = 6
+        Width = 78
+        Height = 24
         Caption = 'AVRO X'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
-        Font.Height = -20
+        Font.Height = -18
         Font.Name = 'Segoe UI'
         Font.Style = [fsBold]
         ParentFont = False
       end
       object lblBrandTagline: TLabel
-        Left = 52
-        Top = 37
-        Width = 148
-        Height = 16
-        Caption = 'Bangla Typing, Reimagined.'
+        Left = 44
+        Top = 31
+        Width = 116
+        Height = 15
+        Caption = 'Bangla, Reimagined.'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clGrayText
         Font.Height = -11
@@ -75,85 +77,85 @@ object frmAvroXMain: TfrmAvroXMain
     end
   end
   object pnlMainArea: TPanel
-    Left = 224
+    Left = 180
     Top = 0
-    Width = 736
-    Height = 620
+    Width = 660
+    Height = 520
     Align = alClient
     BevelOuter = bvNone
     TabOrder = 1
     object pnlTopBar: TPanel
       Left = 0
       Top = 0
-      Width = 736
-      Height = 64
+      Width = 660
+      Height = 54
       Align = alTop
       BevelOuter = bvNone
       TabOrder = 0
       object lblPageTitle: TLabel
-        Left = 20
-        Top = 8
+        Left = 16
+        Top = 5
         Width = 96
-        Height = 25
+        Height = 23
         Caption = 'Dashboard'
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
-        Font.Height = -19
+        Font.Height = -17
         Font.Name = 'Segoe UI'
         Font.Style = [fsBold]
         ParentFont = False
       end
       object lblPageDesc: TLabel
-        Left = 20
-        Top = 35
-        Width = 290
-        Height = 17
+        Left = 16
+        Top = 29
+        Width = 244
+        Height = 16
         Anchors = [akLeft, akTop, akRight]
         AutoSize = False
         Caption = 'Live keyboard status, voice readiness, and quick controls.'
         EllipsisPosition = epEndEllipsis
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clGrayText
-        Font.Height = -12
+        Font.Height = -11
         Font.Name = 'Segoe UI'
         Font.Style = []
         ParentFont = False
       end
       object btnTopModeToggle: TButton
-        Left = 326
-        Top = 16
-        Width = 102
-        Height = 30
+        Left = 268
+        Top = 12
+        Width = 96
+        Height = 28
         Anchors = [akTop, akRight]
         Caption = 'Mode: English'
         TabOrder = 0
         OnClick = btnTopModeToggleClick
       end
       object btnTopVoice: TButton
-        Left = 434
-        Top = 16
-        Width = 96
-        Height = 30
+        Left = 368
+        Top = 12
+        Width = 88
+        Height = 28
         Anchors = [akTop, akRight]
         Caption = 'Voice Panel'
         TabOrder = 1
         OnClick = btnTopVoiceClick
       end
       object btnTopTheme: TButton
-        Left = 536
-        Top = 16
-        Width = 94
-        Height = 30
+        Left = 460
+        Top = 12
+        Width = 90
+        Height = 28
         Anchors = [akTop, akRight]
         Caption = 'Next Theme'
         TabOrder = 2
         OnClick = btnTopThemeClick
       end
       object btnTopMinimizeTray: TButton
-        Left = 636
-        Top = 16
-        Width = 80
-        Height = 30
+        Left = 554
+        Top = 12
+        Width = 76
+        Height = 28
         Anchors = [akTop, akRight]
         Caption = 'To Tray'
         TabOrder = 3
@@ -162,15 +164,15 @@ object frmAvroXMain: TfrmAvroXMain
     end
     object sbContent: TScrollBox
       Left = 0
-      Top = 64
-      Width = 736
-      Height = 556
+      Top = 54
+      Width = 660
+      Height = 466
       Align = alClient
       BorderStyle = bsNone
-      Padding.Left = 20
-      Padding.Top = 16
-      Padding.Right = 20
-      Padding.Bottom = 20
+      Padding.Left = 14
+      Padding.Top = 10
+      Padding.Right = 14
+      Padding.Bottom = 12
       TabOrder = 1
       object pageDashboard: TPanel
         Left = 20
@@ -225,14 +227,14 @@ object frmAvroXMain: TfrmAvroXMain
           object lblDashVoiceVal: TLabel
             Left = 18
             Top = 116
-            Width = 700
+            Width = 560
             Height = 19
             Caption = 'Voice Typing: Ready'
           end
           object lblDashMicVal: TLabel
             Left = 18
             Top = 140
-            Width = 700
+            Width = 560
             Height = 19
             Caption = 'Microphone: Detecting...'
           end
@@ -260,45 +262,45 @@ object frmAvroXMain: TfrmAvroXMain
           end
           object btnDashToggleMode: TButton
             Left = 18
-            Top = 48
-            Width = 122
-            Height = 34
+            Top = 46
+            Width = 108
+            Height = 32
             Caption = 'Bangla / EN'
             TabOrder = 0
             OnClick = btnTopModeToggleClick
           end
           object btnDashVoicePanel: TButton
-            Left = 146
-            Top = 48
-            Width = 126
-            Height = 34
+            Left = 132
+            Top = 46
+            Width = 104
+            Height = 32
             Caption = 'Voice Panel'
             TabOrder = 1
             OnClick = btnTopVoiceClick
           end
           object btnDashTopBar: TButton
-            Left = 278
-            Top = 48
-            Width = 136
-            Height = 34
+            Left = 242
+            Top = 46
+            Width = 122
+            Height = 32
             Caption = 'Floating TopBar'
             TabOrder = 2
             OnClick = btnDashTopBarClick
           end
           object btnDashAvroMouse: TButton
-            Left = 420
-            Top = 48
-            Width = 104
-            Height = 34
+            Left = 370
+            Top = 46
+            Width = 96
+            Height = 32
             Caption = 'Avro Mouse'
             TabOrder = 3
             OnClick = btnDashAvroMouseClick
           end
           object btnDashSpellChecker: TButton
-            Left = 530
-            Top = 48
-            Width = 110
-            Height = 34
+            Left = 472
+            Top = 46
+            Width = 104
+            Height = 32
             Caption = 'Spell Checker'
             TabOrder = 4
             OnClick = btnDashSpellCheckerClick
@@ -328,7 +330,7 @@ object frmAvroXMain: TfrmAvroXMain
           object lblDashShortcutsBody: TLabel
             Left = 18
             Top = 44
-            Width = 680
+            Width = 560
             Height = 82
             AutoSize = False
             Caption = 'Shortcuts'
@@ -383,9 +385,9 @@ object frmAvroXMain: TfrmAvroXMain
             OnClick = TypingControlChange
           end
           object chkAutoCorrect: TCheckBox
-            Left = 340
+            Left = 304
             Top = 46
-            Width = 280
+            Width = 274
             Height = 22
             Caption = 'Enable Phonetic AutoCorrect'
             TabOrder = 1
@@ -394,34 +396,34 @@ object frmAvroXMain: TfrmAvroXMain
           object chkTabBrowsing: TCheckBox
             Left = 18
             Top = 76
-            Width = 280
+            Width = 274
             Height = 22
             Caption = 'Use Tab for browsing suggestions'
             TabOrder = 2
             OnClick = TypingControlChange
           end
           object chkRememberCandidate: TCheckBox
-            Left = 340
+            Left = 304
             Top = 76
-            Width = 320
+            Width = 274
             Height = 22
-            Caption = 'Remember my choice among suggestions'
+            Caption = 'Remember choice among suggestions'
             TabOrder = 3
             OnClick = TypingControlChange
           end
           object chkPipeToDot: TCheckBox
             Left = 18
             Top = 106
-            Width = 280
+            Width = 274
             Height = 22
             Caption = 'Use pipe (|) key to type full stop (.)'
             TabOrder = 4
             OnClick = TypingControlChange
           end
           object chkEnableJoNukta: TCheckBox
-            Left = 340
+            Left = 304
             Top = 106
-            Width = 280
+            Width = 274
             Height = 22
             Caption = 'Type Jo-Nukta with Shift+J'
             TabOrder = 5
@@ -493,9 +495,9 @@ object frmAvroXMain: TfrmAvroXMain
             OnClick = TypingControlChange
           end
           object chkVowelFormat: TCheckBox
-            Left = 340
+            Left = 304
             Top = 86
-            Width = 320
+            Width = 274
             Height = 22
             Caption = 'Automatic vowel formatting'
             TabOrder = 2
@@ -504,16 +506,16 @@ object frmAvroXMain: TfrmAvroXMain
           object chkFixChandra: TCheckBox
             Left = 18
             Top = 118
-            Width = 280
+            Width = 274
             Height = 22
             Caption = 'Automatically fix Chandra position'
             TabOrder = 3
             OnClick = TypingControlChange
           end
           object chkNumPadBangla: TCheckBox
-            Left = 340
+            Left = 304
             Top = 118
-            Width = 320
+            Width = 274
             Height = 22
             Caption = 'Enable Bangla digits on NumPad'
             TabOrder = 4
@@ -563,14 +565,14 @@ object frmAvroXMain: TfrmAvroXMain
             Caption = 'Output (+Shift):'
           end
           object lblSpellerKey: TLabel
-            Left = 386
+            Left = 304
             Top = 112
             Width = 96
             Height = 19
             Caption = 'Speller (+Ctrl):'
           end
           object lblVoiceKey: TLabel
-            Left = 562
+            Left = 446
             Top = 112
             Width = 96
             Height = 19
@@ -579,7 +581,7 @@ object frmAvroXMain: TfrmAvroXMain
           object rbOutputUnicode: TRadioButton
             Left = 18
             Top = 46
-            Width = 220
+            Width = 182
             Height = 22
             Caption = 'Unicode (Recommended)'
             Checked = True
@@ -588,54 +590,54 @@ object frmAvroXMain: TfrmAvroXMain
             OnClick = TypingControlChange
           end
           object rbOutputANSI: TRadioButton
-            Left = 248
+            Left = 206
             Top = 46
-            Width = 180
+            Width = 152
             Height = 22
             Caption = 'ANSI (Bijoy Legacy)'
             TabOrder = 1
             OnClick = TypingControlChange
           end
           object chkWarnAnsi: TCheckBox
-            Left = 440
+            Left = 364
             Top = 46
-            Width = 260
+            Width = 222
             Height = 22
-            Caption = 'Show warning before ANSI mode'
+            Caption = 'Warn before ANSI mode'
             TabOrder = 2
             OnClick = TypingControlChange
           end
           object cmbModeSwitchKey: TComboBox
             Left = 18
             Top = 136
-            Width = 160
+            Width = 132
             Height = 27
             Style = csDropDownList
             TabOrder = 3
             OnChange = TypingControlChange
           end
           object cmbOutputSwitchKey: TComboBox
-            Left = 202
+            Left = 160
             Top = 136
-            Width = 160
+            Width = 132
             Height = 27
             Style = csDropDownList
             TabOrder = 4
             OnChange = TypingControlChange
           end
           object cmbSpellerKey: TComboBox
-            Left = 386
+            Left = 302
             Top = 136
-            Width = 152
+            Width = 132
             Height = 27
             Style = csDropDownList
             TabOrder = 5
             OnChange = TypingControlChange
           end
           object cmbVoiceKey: TComboBox
-            Left = 562
+            Left = 444
             Top = 136
-            Width = 160
+            Width = 136
             Height = 27
             Style = csDropDownList
             TabOrder = 6
@@ -681,14 +683,14 @@ object frmAvroXMain: TfrmAvroXMain
             Caption = 'Dictation Language:'
           end
           object lblVoiceProvLbl: TLabel
-            Left = 240
+            Left = 188
             Top = 82
             Width = 122
             Height = 19
             Caption = 'Primary Provider:'
           end
           object lblVoiceBrowserLbl: TLabel
-            Left = 508
+            Left = 412
             Top = 82
             Width = 120
             Height = 19
@@ -697,7 +699,7 @@ object frmAvroXMain: TfrmAvroXMain
           object lblVoiceDiag: TLabel
             Left = 18
             Top = 146
-            Width = 700
+            Width = 560
             Height = 38
             AutoSize = False
             Caption = 'Checking voice provider availability...'
@@ -706,16 +708,16 @@ object frmAvroXMain: TfrmAvroXMain
           object chkVoiceEnabled: TCheckBox
             Left = 18
             Top = 46
-            Width = 220
+            Width = 190
             Height = 22
             Caption = 'Enable Voice Typing'
             TabOrder = 0
             OnClick = VoiceControlChange
           end
           object chkVoiceAutoPunc: TCheckBox
-            Left = 260
+            Left = 220
             Top = 46
-            Width = 340
+            Width = 356
             Height = 22
             Caption = 'Auto-append sentence punctuation (Dari / Period)'
             TabOrder = 1
@@ -724,25 +726,25 @@ object frmAvroXMain: TfrmAvroXMain
           object cmbVoiceLanguage: TComboBox
             Left = 18
             Top = 106
-            Width = 204
+            Width = 158
             Height = 27
             Style = csDropDownList
             TabOrder = 2
             OnChange = VoiceControlChange
           end
           object cmbVoiceProvider: TComboBox
-            Left = 240
+            Left = 188
             Top = 106
-            Width = 250
+            Width = 212
             Height = 27
             Style = csDropDownList
             TabOrder = 3
             OnChange = VoiceControlChange
           end
           object cmbVoiceBrowser: TComboBox
-            Left = 508
+            Left = 412
             Top = 106
-            Width = 210
+            Width = 168
             Height = 27
             Style = csDropDownList
             TabOrder = 4
@@ -782,15 +784,15 @@ object frmAvroXMain: TfrmAvroXMain
           object lstMicrophones: TListBox
             Left = 18
             Top = 44
-            Width = 576
+            Width = 456
             Height = 76
             ItemHeight = 19
             TabOrder = 0
           end
           object btnRefreshMics: TButton
-            Left = 608
+            Left = 486
             Top = 44
-            Width = 110
+            Width = 96
             Height = 32
             Caption = 'Refresh'
             TabOrder = 1
@@ -821,51 +823,53 @@ object frmAvroXMain: TfrmAvroXMain
           object lblVoiceWhisperDesc: TLabel
             Left = 18
             Top = 40
-            Width = 700
-            Height = 20
+            Width = 560
+            Height = 32
+            AutoSize = False
+            WordWrap = True
             Caption = 'Optional CPU offline transcription. No models are downloaded automatically; configure only if installed locally.'
           end
           object lblWhisperExe: TLabel
             Left = 18
-            Top = 74
+            Top = 78
             Width = 110
             Height = 19
             Caption = 'whisper-cli.exe:'
           end
           object lblWhisperModel: TLabel
             Left = 18
-            Top = 112
+            Top = 114
             Width = 110
             Height = 19
             Caption = 'GGML Model:'
           end
           object edtWhisperExe: TEdit
-            Left = 136
-            Top = 70
-            Width = 480
+            Left = 132
+            Top = 74
+            Width = 350
             Height = 27
             TabOrder = 0
           end
           object btnBrowseWhisperExe: TButton
-            Left = 624
-            Top = 70
-            Width = 94
+            Left = 490
+            Top = 74
+            Width = 92
             Height = 27
             Caption = 'Browse...'
             TabOrder = 1
             OnClick = btnBrowseWhisperExeClick
           end
           object edtWhisperModel: TEdit
-            Left = 136
-            Top = 108
-            Width = 480
+            Left = 132
+            Top = 110
+            Width = 350
             Height = 27
             TabOrder = 2
           end
           object btnBrowseWhisperModel: TButton
-            Left = 624
-            Top = 108
-            Width = 94
+            Left = 490
+            Top = 110
+            Width = 92
             Height = 27
             Caption = 'Browse...'
             TabOrder = 3
@@ -922,42 +926,42 @@ object frmAvroXMain: TfrmAvroXMain
           object lstLayouts: TListBox
             Left = 18
             Top = 70
-            Width = 510
-            Height = 326
+            Width = 382
+            Height = 290
             ItemHeight = 19
             TabOrder = 0
           end
           object btnLayoutActivate: TButton
-            Left = 546
+            Left = 414
             Top = 70
-            Width = 172
+            Width = 166
             Height = 34
             Caption = 'Activate Selected'
             TabOrder = 1
             OnClick = btnLayoutActivateClick
           end
           object btnLayoutViewer: TButton
-            Left = 546
+            Left = 414
             Top = 114
-            Width = 172
+            Width = 166
             Height = 34
             Caption = 'Open Layout Viewer'
             TabOrder = 2
             OnClick = btnLayoutViewerClick
           end
           object btnLayoutEditor: TButton
-            Left = 546
+            Left = 414
             Top = 158
-            Width = 172
+            Width = 166
             Height = 34
             Caption = 'Launch Layout Editor'
             TabOrder = 3
             OnClick = btnLayoutEditorClick
           end
           object btnLayoutInstall: TButton
-            Left = 546
+            Left = 414
             Top = 202
-            Width = 172
+            Width = 166
             Height = 34
             Caption = 'Install .avrolayout...'
             TabOrder = 4
@@ -1024,16 +1028,16 @@ object frmAvroXMain: TfrmAvroXMain
             Caption = 'Motion Preference:'
           end
           object lblUIDensityLbl: TLabel
-            Left = 380
+            Left = 352
             Top = 216
-            Width = 84
+            Width = 76
             Height = 19
             Caption = 'UI Density:'
           end
           object lblGlassStatus: TLabel
             Left = 18
             Top = 266
-            Width = 700
+            Width = 560
             Height = 19
             Caption = 'Active Surface: Detecting...'
           end
@@ -1096,76 +1100,20 @@ object frmAvroXMain: TfrmAvroXMain
           object cmbReducedMotion: TComboBox
             Left = 152
             Top = 213
-            Width = 200
+            Width = 184
             Height = 27
             Style = csDropDownList
             TabOrder = 6
             OnChange = AppearanceControlChange
           end
           object cmbUIDensity: TComboBox
-            Left = 474
+            Left = 432
             Top = 213
-            Width = 180
+            Width = 150
             Height = 27
             Style = csDropDownList
             TabOrder = 7
             OnChange = AppearanceControlChange
-          end
-        end
-        object cardAppClassic: TPanel
-          Left = 0
-          Top = 324
-          Width = 740
-          Height = 142
-          Align = alTop
-          BevelOuter = bvNone
-          TabOrder = 1
-          object lblAppClassicTitle: TLabel
-            Left = 18
-            Top = 14
-            Width = 180
-            Height = 20
-            Caption = 'Classic Floating TopBar'
-            Font.Charset = DEFAULT_CHARSET
-            Font.Color = clWindowText
-            Font.Height = -15
-            Font.Name = 'Segoe UI'
-            Font.Style = [fsBold]
-            ParentFont = False
-          end
-          object lblClassicSkinLbl: TLabel
-            Left = 18
-            Top = 50
-            Width = 88
-            Height = 19
-            Caption = 'TopBar Skin:'
-          end
-          object cmbClassicSkin: TComboBox
-            Left = 120
-            Top = 47
-            Width = 300
-            Height = 27
-            Style = csDropDownList
-            TabOrder = 0
-            OnChange = ClassicSkinControlChange
-          end
-          object chkTopBarTransparent: TCheckBox
-            Left = 18
-            Top = 90
-            Width = 260
-            Height = 22
-            Caption = 'TopBar auto-transparency when idle'
-            TabOrder = 1
-            OnClick = ClassicSkinControlChange
-          end
-          object btnLaunchSkinDesigner: TButton
-            Left = 440
-            Top = 46
-            Width = 180
-            Height = 30
-            Caption = 'Launch Skin Designer'
-            TabOrder = 2
-            OnClick = btnLaunchSkinDesignerClick
           end
         end
       end
@@ -1207,7 +1155,7 @@ object frmAvroXMain: TfrmAvroXMain
             Caption = 'TopBar Startup UI:'
           end
           object lblTopBarXLbl: TLabel
-            Left = 360
+            Left = 312
             Top = 114
             Width = 136
             Height = 19
@@ -1223,9 +1171,9 @@ object frmAvroXMain: TfrmAvroXMain
             OnClick = GeneralSettingChange
           end
           object chkShowSplash: TCheckBox
-            Left = 360
+            Left = 312
             Top = 46
-            Width = 280
+            Width = 268
             Height = 22
             Caption = 'Show startup splash banner'
             TabOrder = 1
@@ -1234,16 +1182,16 @@ object frmAvroXMain: TfrmAvroXMain
           object chkShowDashboardStart: TCheckBox
             Left = 18
             Top = 76
-            Width = 290
+            Width = 280
             Height = 22
             Caption = 'Open Avro X Dashboard on launch'
             TabOrder = 2
             OnClick = GeneralSettingChange
           end
           object chkAutoUpdateCheck: TCheckBox
-            Left = 360
+            Left = 312
             Top = 76
-            Width = 280
+            Width = 268
             Height = 22
             Caption = 'Check for updates automatically'
             TabOrder = 3
@@ -1259,9 +1207,9 @@ object frmAvroXMain: TfrmAvroXMain
             OnChange = GeneralSettingChange
           end
           object cmbTopBarXBtn: TComboBox
-            Left = 360
+            Left = 312
             Top = 138
-            Width = 250
+            Width = 268
             Height = 27
             Style = csDropDownList
             TabOrder = 5
@@ -1308,9 +1256,9 @@ object frmAvroXMain: TfrmAvroXMain
             OnClick = btnToolUnicodeBijoyClick
           end
           object btnToolAvroMouse: TButton
-            Left = 410
+            Left = 408
             Top = 48
-            Width = 160
+            Width = 172
             Height = 34
             Caption = 'Avro Mouse'
             TabOrder = 2
@@ -1387,13 +1335,15 @@ object frmAvroXMain: TfrmAvroXMain
           object imgAboutLogo: TImage
             Left = 18
             Top = 18
-            Width = 64
-            Height = 64
+            Width = 60
+            Height = 60
             Center = True
             Proportional = True
+            Stretch = True
+            Transparent = True
           end
           object lblAboutTitle: TLabel
-            Left = 96
+            Left = 92
             Top = 16
             Width = 420
             Height = 28
@@ -1406,18 +1356,18 @@ object frmAvroXMain: TfrmAvroXMain
             ParentFont = False
           end
           object lblAboutVersion: TLabel
-            Left = 96
+            Left = 92
             Top = 48
-            Width = 610
+            Width = 488
             Height = 19
             Caption = 'Version'
           end
           object lblAboutDev: TLabel
-            Left = 96
+            Left = 92
             Top = 72
-            Width = 610
+            Width = 488
             Height = 19
-            Caption = 'Developer: Mahatab Hossen Sudip | Base: OmicronLab Avro Keyboard (MPL-2.0)'
+            Caption = 'Developer: Mahatab Hossen Sudip | Base: OmicronLab Avro (MPL-2.0)'
             Font.Charset = DEFAULT_CHARSET
             Font.Color = clWindowText
             Font.Height = -13
@@ -1428,21 +1378,21 @@ object frmAvroXMain: TfrmAvroXMain
           object lblAboutUpdateStatus: TLabel
             Left = 18
             Top = 114
-            Width = 700
+            Width = 560
             Height = 20
             Caption = 'Update status: Ready'
           end
           object btnAboutCheckUpdate: TButton
             Left = 18
             Top = 152
-            Width = 150
+            Width = 148
             Height = 32
             Caption = 'Check for Updates'
             TabOrder = 0
             OnClick = btnAboutCheckUpdateClick
           end
           object btnAboutReleases: TButton
-            Left = 176
+            Left = 174
             Top = 152
             Width = 128
             Height = 32
@@ -1451,7 +1401,7 @@ object frmAvroXMain: TfrmAvroXMain
             OnClick = btnAboutReleasesClick
           end
           object btnAboutGitHub: TButton
-            Left = 312
+            Left = 310
             Top = 152
             Width = 128
             Height = 32
@@ -1460,9 +1410,9 @@ object frmAvroXMain: TfrmAvroXMain
             OnClick = btnAboutDevGitHubClick
           end
           object btnAboutPortfolio: TButton
-            Left = 448
+            Left = 446
             Top = 152
-            Width = 128
+            Width = 132
             Height = 32
             Caption = 'Portfolio'
             TabOrder = 3

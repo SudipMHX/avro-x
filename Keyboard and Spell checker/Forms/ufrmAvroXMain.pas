@@ -41,10 +41,17 @@ type
       procedure SetActive(const Value: Boolean);
       procedure CMMouseEnter(var Msg: TMessage); message CM_MOUSEENTER;
       procedure CMMouseLeave(var Msg: TMessage); message CM_MOUSELEAVE;
+      procedure BMSetStyle(var Msg: TMessage); message BM_SETSTYLE;
+      procedure WMEraseBkgnd(var Msg: TWMEraseBkgnd); message WM_ERASEBKGND;
+      procedure WMPaint(var Msg: TWMPaint); message WM_PAINT;
       procedure CNDrawItem(var Msg: TWMDrawItem); message CN_DRAWITEM;
+      procedure PaintNavToCanvas(const C: TCanvas; const R: TRect; const HasFocus: Boolean);
     protected
       procedure CreateParams(var Params: TCreateParams); override;
+      procedure CreateWnd; override;
+      procedure SetButtonStyle(ADefault: Boolean); override;
     public
+      class constructor Create;
       constructor Create(AOwner: TComponent); override;
       property Active: Boolean read FActive write SetActive;
   end;
@@ -179,12 +186,7 @@ type
     lblUIDensityLbl: TLabel;
     cmbUIDensity: TComboBox;
     lblGlassStatus: TLabel;
-    cardAppClassic: TPanel;
-    lblAppClassicTitle: TLabel;
-    lblClassicSkinLbl: TLabel;
-    cmbClassicSkin: TComboBox;
     chkTopBarTransparent: TCheckBox;
-    btnLaunchSkinDesigner: TButton;
 
     // Page 6: Settings
     pageSettings: TPanel;
@@ -252,8 +254,6 @@ type
     procedure AppearanceControlChange(Sender: TObject);
     procedure btnPickAccentClick(Sender: TObject);
     procedure btnSystemAccentClick(Sender: TObject);
-    procedure ClassicSkinControlChange(Sender: TObject);
-    procedure btnLaunchSkinDesignerClick(Sender: TObject);
     procedure GeneralSettingChange(Sender: TObject);
     procedure btnToolUnicodeBijoyClick(Sender: TObject);
     procedure btnExportBackupClick(Sender: TObject);
@@ -328,7 +328,6 @@ type
       procedure SelectPage(const PageIndex: Integer);
       procedure PopulateStaticCombos;
       procedure RefreshLayoutList;
-      procedure RefreshSkinList;
       procedure RefreshMicrophoneList;
       procedure RefreshVoiceDiagnostic;
       procedure RefreshLogoAssets;
@@ -343,6 +342,7 @@ implementation
 
 uses
   uForm1,
+  Vcl.Themes,
   uTopBar,
   clsLayout,
   uRegistrySettings,
@@ -358,6 +358,12 @@ uses
 
 { TAvroNavButton }
 
+class constructor TAvroNavButton.Create;
+begin
+  // Bypass VCL TButtonStyleHook so custom theme-aware left-aligned painting always runs
+  TCustomStyleEngine.RegisterStyleHook(TAvroNavButton, TStyleHook);
+end;
+
 constructor TAvroNavButton.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
@@ -370,7 +376,32 @@ end;
 procedure TAvroNavButton.CreateParams(var Params: TCreateParams);
 begin
   inherited CreateParams(Params);
-  Params.Style := Params.Style or BS_OWNERDRAW;
+  Params.Style := (Params.Style and not $0F) or BS_OWNERDRAW;
+end;
+
+procedure TAvroNavButton.CreateWnd;
+begin
+  inherited CreateWnd;
+  SetWindowLongPtr(Handle, GWL_STYLE,
+    (GetWindowLongPtr(Handle, GWL_STYLE) and not $0F) or BS_OWNERDRAW);
+end;
+
+procedure TAvroNavButton.SetButtonStyle(ADefault: Boolean);
+begin
+  if HandleAllocated then
+    SetWindowLongPtr(Handle, GWL_STYLE,
+      (GetWindowLongPtr(Handle, GWL_STYLE) and not $0F) or BS_OWNERDRAW);
+end;
+
+procedure TAvroNavButton.BMSetStyle(var Msg: TMessage);
+begin
+  Msg.WParam := BS_OWNERDRAW;
+  inherited;
+end;
+
+procedure TAvroNavButton.WMEraseBkgnd(var Msg: TWMEraseBkgnd);
+begin
+  Msg.Result := 1;
 end;
 
 procedure TAvroNavButton.SetActive(const Value: Boolean);
@@ -396,71 +427,97 @@ begin
   Invalidate;
 end;
 
-procedure TAvroNavButton.CNDrawItem(var Msg: TWMDrawItem);
+procedure TAvroNavButton.PaintNavToCanvas(const C: TCanvas; const R: TRect; const HasFocus: Boolean);
 var
-  C: TCanvas;
-  R, BarR, TxtR: TRect;
+  BarR, TxtR, PillR: TRect;
   P: TAvroThemePalette;
   FillCol, TextCol: TColor;
   CleanCaption: string;
 begin
-  if Msg.DrawItemStruct = nil then
-    Exit;
-
   P := AvroTheme.Palette;
-  R := ClientRect;
-  C := TCanvas.Create;
-  try
-    C.Handle := Msg.DrawItemStruct^.hDC;
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := P.SidebarBg;
+  C.FillRect(R);
 
-    C.Brush.Color := P.SidebarBg;
-    C.FillRect(R);
-
-    if FActive then
+  PillR := Rect(R.Left + 2, R.Top + 1, R.Right - 2, R.Bottom - 1);
+  if FActive then
+  begin
+    if P.UseGradient then
     begin
-      if P.UseGradient then
-      begin
-        FillCol := BlendColors(P.SidebarBg, P.GradientStart, 0.52);
-        DrawGradientSurface(C, Rect(R.Left + 2, R.Top + 2, R.Right - 2, R.Bottom - 2),
-          FillCol, BlendColors(P.SidebarBg, P.GradientEnd, 0.52), 235, 220);
-        DrawGradientBorder(C, Rect(R.Left + 2, R.Top + 2, R.Right - 2, R.Bottom - 2),
-          P.GradientStart, P.GradientEnd, 6.0);
-      end
-      else
-      begin
-        FillCol := P.SidebarActiveBg;
-        DrawRoundedPill(C, Rect(R.Left + 2, R.Top + 1, R.Right - 2, R.Bottom - 1), FillCol, P.BorderHighlight, 6.0);
-      end;
-      BarR := Rect(R.Left + 4, R.Top + 6, R.Left + 8, R.Bottom - 6);
-      C.Brush.Color := P.Accent;
-      C.FillRect(BarR);
-      TextCol := ContrastTextColor(FillCol);
-      C.Font.Style := [fsBold];
-    end
-    else if FHover then
-    begin
-      FillCol := P.CardHoverBg;
-      DrawRoundedPill(C, Rect(R.Left + 2, R.Top + 1, R.Right - 2, R.Bottom - 1), FillCol, clNone, 6.0);
-      TextCol := ContrastTextColor(FillCol);
-      C.Font.Style := [];
+      FillCol := BlendColors(P.SidebarBg, P.GradientStart, 0.45);
+      DrawGradientSurface(C, PillR, FillCol, BlendColors(P.SidebarBg, P.GradientEnd, 0.45), 240, 230);
+      DrawGradientBorder(C, PillR, P.GradientStart, P.GradientEnd, 6.0);
     end
     else
     begin
-      TextCol := ContrastTextColor(P.SidebarBg);
-      C.Font.Style := [];
+      FillCol := P.SidebarActiveBg;
+      DrawRoundedPill(C, PillR, FillCol, P.BorderHighlight, 6.0);
     end;
+    BarR := Rect(R.Left + 5, R.Top + 5, R.Left + 8, R.Bottom - 5);
+    C.Brush.Color := P.Accent;
+    C.FillRect(BarR);
+    TextCol := ContrastTextColor(FillCol);
+    C.Font.Style := [fsBold];
+  end
+  else if FHover then
+  begin
+    FillCol := P.CardHoverBg;
+    DrawRoundedPill(C, PillR, FillCol, P.BorderSubtle, 6.0);
+    TextCol := ContrastTextColor(FillCol);
+    C.Font.Style := [];
+  end
+  else
+  begin
+    TextCol := ContrastTextColor(P.SidebarBg);
+    C.Font.Style := [];
+  end;
 
-    CleanCaption := StringReplace(Caption, '&&', '&', [rfReplaceAll]);
-    C.Brush.Style := bsClear;
-    C.Font.Name := ResolveFontFamily;
-    C.Font.Height := -MulDiv(13, CurrentPPI, 96);
-    C.Font.Color := TextCol;
-    TxtR := Rect(R.Left + MulDiv(16, CurrentPPI, 96), R.Top, R.Right - MulDiv(8, CurrentPPI, 96), R.Bottom);
-    DrawText(C.Handle, PChar(CleanCaption), Length(CleanCaption), TxtR,
-      DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);
+  CleanCaption := StringReplace(Caption, '&&', '&', [rfReplaceAll]);
+  C.Brush.Style := bsClear;
+  C.Font.Name := ResolveFontFamily;
+  C.Font.Height := -MulDiv(12, CurrentPPI, 96);
+  C.Font.Color := TextCol;
+  TxtR := Rect(R.Left + MulDiv(14, CurrentPPI, 96), R.Top, R.Right - MulDiv(6, CurrentPPI, 96), R.Bottom);
+  DrawText(C.Handle, PChar(CleanCaption), Length(CleanCaption), TxtR,
+    DT_LEFT or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);
 
-    if (Msg.DrawItemStruct^.itemState and ODS_FOCUS) <> 0 then
-      C.DrawFocusRect(Rect(R.Left + 3, R.Top + 2, R.Right - 3, R.Bottom - 2));
+  if HasFocus then
+    C.DrawFocusRect(Rect(R.Left + 3, R.Top + 2, R.Right - 3, R.Bottom - 2));
+end;
+
+procedure TAvroNavButton.WMPaint(var Msg: TWMPaint);
+var
+  PS: TPaintStruct;
+  DC: HDC;
+  Buf: TBitmap;
+begin
+  DC := BeginPaint(Handle, PS);
+  try
+    Buf := TBitmap.Create;
+    try
+      Buf.SetSize(Width, Height);
+      PaintNavToCanvas(Buf.Canvas, Rect(0, 0, Width, Height), Focused);
+      BitBlt(DC, 0, 0, Width, Height, Buf.Canvas.Handle, 0, 0, SRCCOPY);
+    finally
+      Buf.Free;
+    end;
+  finally
+    EndPaint(Handle, PS);
+  end;
+  Msg.Result := 0;
+end;
+
+procedure TAvroNavButton.CNDrawItem(var Msg: TWMDrawItem);
+var
+  C: TCanvas;
+begin
+  if Msg.DrawItemStruct = nil then
+    Exit;
+
+  C := TCanvas.Create;
+  try
+    C.Handle := Msg.DrawItemStruct^.hDC;
+    PaintNavToCanvas(C, ClientRect, (Msg.DrawItemStruct^.itemState and ODS_FOCUS) <> 0);
   finally
     C.Handle := 0;
     C.Free;
@@ -576,7 +633,7 @@ begin
   Cards[8] := cardVoiceWhisper;
   Cards[9] := cardLayoutsList;
   Cards[10] := cardAppTheme;
-  Cards[11] := cardAppClassic;
+  Cards[11] := nil;
   Cards[12] := cardSetGeneral;
   Cards[13] := cardSetTools;
   Cards[14] := cardSetBackup;
@@ -823,62 +880,61 @@ begin
     0:
       begin
         lblPageTitle.Caption := 'Dashboard';
-        lblPageDesc.Caption := 'Live keyboard status, voice readiness, and quick controls.';
+        lblPageDesc.Caption := 'Status, voice, and quick controls.';
       end;
     1:
       begin
         lblPageTitle.Caption := 'Typing Preferences';
-        lblPageDesc.Caption := 'Configure Avro Phonetic, fixed keyboard layouts, and Unicode/ANSI encoding.';
+        lblPageDesc.Caption := 'Phonetic, fixed layouts, and output.';
       end;
     2:
       begin
         lblPageTitle.Caption := 'Voice Typing';
-        lblPageDesc.Caption := 'Bangla (bn-BD) and English (en-US) speech recognition providers and microphones.';
+        lblPageDesc.Caption := 'Bangla, English speech and mics.';
         RefreshMicrophoneList;
         RefreshVoiceDiagnostic;
       end;
     3:
       begin
         lblPageTitle.Caption := 'Keyboard Layout';
-        lblPageDesc.Caption := 'Switch layouts, inspect visual keymaps, or open Layout Editor.';
+        lblPageDesc.Caption := 'Switch or edit keyboard layouts.';
         RefreshLayoutList;
       end;
     4:
       begin
         lblPageTitle.Caption := 'Appearance';
-        lblPageDesc.Caption := 'Configure Mica/Acrylic translucency, window corners, motion, density, and scale.';
+        lblPageDesc.Caption := 'Mica, Acrylic, corners, and scale.';
       end;
     5:
       begin
         lblPageTitle.Caption := 'Startup & Behavior';
-        lblPageDesc.Caption := 'Startup behavior, tools, configuration backup, and reset options.';
+        lblPageDesc.Caption := 'Launch options, tools, and backup.';
       end;
     6:
       begin
         lblPageTitle.Caption := 'About Avro X';
-        lblPageDesc.Caption := 'Developer credits, open-source license notice, and GitHub update checks.';
+        lblPageDesc.Caption := 'Credits, license, and updates.';
       end;
     7:
       begin
         lblPageTitle.Caption := 'Themes & Gradient Studio';
-        lblPageDesc.Caption := 'Select Light, Dark, Adaptive, Mica, Acrylic, or Gradient palettes with live preview.';
+        lblPageDesc.Caption := 'Switch themes and 2050 palettes.';
       end;
     8:
       begin
         lblPageTitle.Caption := 'Floating Toolbar';
-        lblPageDesc.Caption := 'Configure microphone button, docking, auto-transparency, and TopBar skins.';
-        RefreshSkinList;
+        lblPageDesc.Caption := 'Capsule controls and transparency.';
       end;
     9:
       begin
         lblPageTitle.Caption := 'Spell Checker';
-        lblPageDesc.Caption := 'Manage Bangla spell checking options and launch Avro Spell Checker.';
+        lblPageDesc.Caption := 'Bangla dictionary and checker options.';
         LoadSpellCheckerSettings;
       end;
     10:
       begin
         lblPageTitle.Caption := 'Shortcuts';
-        lblPageDesc.Caption := 'Customize global mode, output encoding, speller, and voice typing hotkeys.';
+        lblPageDesc.Caption := 'Global keyboard and voice hotkeys.';
       end;
   end;
   UpdateNavVisuals;
@@ -931,50 +987,6 @@ begin
     end;
   finally
     lstLayouts.Items.EndUpdate;
-  end;
-end;
-
-procedure TfrmAvroXMain.RefreshSkinList;
-var
-  Skins: TStringList;
-  I: Integer;
-  SName: string;
-begin
-  Skins := TStringList.Create;
-  try
-    GetFileList(GetAvroDataDir + 'Skin\*.avroskin', Skins);
-    FIsSyncing := True;
-    try
-      cmbClassicSkin.Items.BeginUpdate;
-      try
-        cmbClassicSkin.Items.Clear;
-        cmbClassicSkin.Items.Add('Default Internal Skin (internalskin*)');
-        for I := 0 to Skins.Count - 1 do
-          cmbClassicSkin.Items.Add(RemoveExtension(Skins[I]));
-
-        if SameText(InterfaceSkin, 'internalskin*') then
-          cmbClassicSkin.ItemIndex := 0
-        else
-        begin
-          cmbClassicSkin.ItemIndex := 0;
-          for I := 1 to cmbClassicSkin.Items.Count - 1 do
-          begin
-            SName := cmbClassicSkin.Items[I];
-            if SameText(SName, InterfaceSkin) then
-            begin
-              cmbClassicSkin.ItemIndex := I;
-              Break;
-            end;
-          end;
-        end;
-      finally
-        cmbClassicSkin.Items.EndUpdate;
-      end;
-    finally
-      FIsSyncing := False;
-    end;
-  finally
-    Skins.Free;
   end;
 end;
 
@@ -1196,7 +1208,8 @@ begin
     else
       cmbUIDensity.ItemIndex := 0;
 
-    chkTopBarTransparent.Checked := TopBarTransparent = 'YES';
+    if Assigned(chkTopBarTransparent) then
+      chkTopBarTransparent.Checked := TopBarTransparent = 'YES';
     if Assigned(chkTopBarVoiceIcon) then
       chkTopBarVoiceIcon.Checked := UpperCase(TopBarVoiceIcon) <> 'NO';
 
@@ -1225,7 +1238,6 @@ begin
     RefreshMicrophoneList;
     RefreshVoiceDiagnostic;
     RefreshLayoutList;
-    RefreshSkinList;
   finally
     FIsSyncing := False;
   end;
@@ -1547,33 +1559,6 @@ begin
   SaveSettings;
 end;
 
-procedure TfrmAvroXMain.ClassicSkinControlChange(Sender: TObject);
-begin
-  if FIsSyncing then
-    Exit;
-
-  if cmbClassicSkin.ItemIndex <= 0 then
-    InterfaceSkin := 'internalskin*'
-  else
-    InterfaceSkin := cmbClassicSkin.Items[cmbClassicSkin.ItemIndex];
-
-  if chkTopBarTransparent.Checked then
-    TopBarTransparent := 'YES'
-  else
-    TopBarTransparent := 'NO';
-
-  if Assigned(AvroMainForm1) then
-    AvroMainForm1.RefreshSettings
-  else
-    SaveSettings;
-end;
-
-procedure TfrmAvroXMain.btnLaunchSkinDesignerClick(Sender: TObject);
-begin
-  if Assigned(AvroMainForm1) then
-    AvroMainForm1.SkinDesignerDesignyourownskin1Click(nil);
-end;
-
 procedure TfrmAvroXMain.GeneralSettingChange(Sender: TObject);
 begin
   if FIsSyncing then
@@ -1687,8 +1672,8 @@ procedure TfrmAvroXMain.RefreshLogoAssets;
 var
   SideBrand, SideAbout: Integer;
 begin
-  SideBrand := MulDiv(38, CurrentPPI, 96);
-  SideAbout := MulDiv(64, CurrentPPI, 96);
+  SideBrand := MulDiv(34, CurrentPPI, 96);
+  SideAbout := MulDiv(60, CurrentPPI, 96);
   if Assigned(imgBrandLogo) then
     AssignAvroXLogoToImage(imgBrandLogo, SideBrand);
   if Assigned(imgAboutLogo) then
@@ -1715,9 +1700,9 @@ procedure TfrmAvroXMain.BuildExtendedPages;
     Result.Parent := pnlSidebar;
     Result.Align := alTop;
     Result.Top := ATop;
-    Result.Height := 32;
+    Result.Height := 27;
     Result.AlignWithMargins := True;
-    Result.Margins.SetBounds(2, 2, 2, 2);
+    Result.Margins.SetBounds(2, 1, 2, 1);
     Result.Tag := ATag;
     Result.Caption := ACaption;
     Result.OnClick := NavButtonClick;
@@ -1727,9 +1712,9 @@ procedure TfrmAvroXMain.BuildExtendedPages;
   begin
     Result := TPanel.Create(Self);
     Result.Parent := sbContent;
-    Result.Left := 20;
-    Result.Top := 16;
-    Result.Width := 740;
+    Result.Left := 14;
+    Result.Top := 10;
+    Result.Width := 608;
     Result.Height := AHeight;
     Result.Align := alTop;
     Result.BevelOuter := bvNone;
@@ -1744,7 +1729,7 @@ procedure TfrmAvroXMain.BuildExtendedPages;
     Result.Parent := ParentPage;
     Result.Left := 0;
     Result.Top := ATop;
-    Result.Width := 740;
+    Result.Width := 608;
     Result.Height := AHeight;
     Result.Align := alTop;
     Result.BevelOuter := bvNone;
@@ -1752,10 +1737,10 @@ procedure TfrmAvroXMain.BuildExtendedPages;
     Lbl := TLabel.Create(Self);
     Lbl.Parent := Result;
     Lbl.Left := 18;
-    Lbl.Top := 14;
+    Lbl.Top := 13;
     Lbl.Caption := ATitle;
     Lbl.Font.Name := ResolveFontFamily;
-    Lbl.Font.Height := -15;
+    Lbl.Font.Height := -14;
     Lbl.Font.Style := [fsBold];
   end;
 
@@ -1796,140 +1781,158 @@ begin
   pbTopBarBg.SendToBack;
 
   // 1. Accessible left-aligned sidebar navigation buttons (in display order)
-  FNavBtns[0]  := MakeNavBtn(0,  80,  'Dashboard');
-  FNavBtns[1]  := MakeNavBtn(4,  116, 'Appearance');
-  FNavBtns[2]  := MakeNavBtn(7,  152, 'Themes');
-  FNavBtns[3]  := MakeNavBtn(8,  188, 'Floating Toolbar');
-  FNavBtns[4]  := MakeNavBtn(2,  224, 'Voice Typing');
-  FNavBtns[5]  := MakeNavBtn(3,  260, 'Keyboard Layout');
-  FNavBtns[6]  := MakeNavBtn(1,  296, 'Typing Preferences');
-  FNavBtns[7]  := MakeNavBtn(9,  332, 'Spell Checker');
-  FNavBtns[8]  := MakeNavBtn(10, 368, 'Shortcuts');
-  FNavBtns[9]  := MakeNavBtn(5,  404, 'Startup && Behavior');
-  FNavBtns[10] := MakeNavBtn(6,  440, 'About Avro X');
+  FNavBtns[0]  := MakeNavBtn(0,  64,  'Dashboard');
+  FNavBtns[1]  := MakeNavBtn(4,  94,  'Appearance');
+  FNavBtns[2]  := MakeNavBtn(7,  124, 'Themes');
+  FNavBtns[3]  := MakeNavBtn(8,  154, 'Floating Toolbar');
+  FNavBtns[4]  := MakeNavBtn(2,  184, 'Voice Typing');
+  FNavBtns[5]  := MakeNavBtn(3,  214, 'Keyboard Layout');
+  FNavBtns[6]  := MakeNavBtn(1,  244, 'Typing Preferences');
+  FNavBtns[7]  := MakeNavBtn(9,  274, 'Spell Checker');
+  FNavBtns[8]  := MakeNavBtn(10, 304, 'Shortcuts');
+  FNavBtns[9]  := MakeNavBtn(5,  334, 'Startup && Behavior');
+  FNavBtns[10] := MakeNavBtn(6,  364, 'About Avro X');
 
   // 2. Extend pageAppearance with Window Effect / Corner Radius / Font Scale
-  cardAppBackdrop := MakeCard(pageAppearance, 322, 134, 'Windows 11 Material, Corners & Scale');
-  MakeLabel(cardAppBackdrop, 18, 50, 'Window Effect:');
+  cardAppBackdrop := MakeCard(pageAppearance, 322, 132, 'Windows 11 Material, Corners & Scale');
+  MakeLabel(cardAppBackdrop, 18, 48, 'Window Effect:');
   cmbWindowEffect := TComboBox.Create(Self);
   cmbWindowEffect.Parent := cardAppBackdrop;
-  cmbWindowEffect.SetBounds(152, 47, 190, 27);
+  cmbWindowEffect.SetBounds(132, 45, 174, 27);
   cmbWindowEffect.Style := csDropDownList;
   cmbWindowEffect.OnChange := AppearanceControlChange;
 
-  MakeLabel(cardAppBackdrop, 366, 50, 'Window Corners:');
+  MakeLabel(cardAppBackdrop, 314, 48, 'Corners:');
   cmbCornerRadius := TComboBox.Create(Self);
   cmbCornerRadius.Parent := cardAppBackdrop;
-  cmbCornerRadius.SetBounds(486, 47, 190, 27);
+  cmbCornerRadius.SetBounds(392, 45, 190, 27);
   cmbCornerRadius.Style := csDropDownList;
   cmbCornerRadius.OnChange := AppearanceControlChange;
 
-  MakeLabel(cardAppBackdrop, 18, 92, 'Interface Scale:');
+  MakeLabel(cardAppBackdrop, 18, 88, 'Interface Scale:');
   cmbFontScale := TComboBox.Create(Self);
   cmbFontScale.Parent := cardAppBackdrop;
-  cmbFontScale.SetBounds(152, 89, 190, 27);
+  cmbFontScale.SetBounds(132, 85, 174, 27);
   cmbFontScale.Style := csDropDownList;
   cmbFontScale.OnChange := AppearanceControlChange;
 
   // 3. Page 7: Themes & Gradient Studio
-  pageThemes := MakePage(520);
-  cardThemeEngine := MakeCard(pageThemes, 0, 466, 'Theme Modes, Gradients & Accent Studio');
+  pageThemes := MakePage(480);
+  cardThemeEngine := MakeCard(pageThemes, 0, 456, 'Theme Modes, Gradients & Accent Studio');
 
-  MakeLabel(cardThemeEngine, 18, 50, 'Active Theme:');
+  MakeLabel(cardThemeEngine, 18, 48, 'Active Theme:');
   cmbThemeModeMirror := TComboBox.Create(Self);
   cmbThemeModeMirror.Parent := cardThemeEngine;
-  cmbThemeModeMirror.SetBounds(132, 47, 240, 27);
+  cmbThemeModeMirror.SetBounds(118, 45, 206, 27);
   cmbThemeModeMirror.Style := csDropDownList;
   cmbThemeModeMirror.OnChange := AppearanceControlChange;
 
-  MakeBtn(cardThemeEngine, 0, 386, 46, 136, 28, 'Accent Color...', btnPickAccentClick);
-  MakeBtn(cardThemeEngine, 0, 530, 46, 150, 28, 'System Accent', btnSystemAccentClick);
+  MakeBtn(cardThemeEngine, 0, 334, 44, 118, 28, 'Accent Color...', btnPickAccentClick);
+  MakeBtn(cardThemeEngine, 0, 460, 44, 122, 28, 'System Accent', btnSystemAccentClick);
 
-  MakeLabel(cardThemeEngine, 18, 90, 'Quick Switch:');
+  MakeLabel(cardThemeEngine, 18, 86, 'Quick Switch:');
   for I := 0 to 8 do
-    MakeBtn(cardThemeEngine, I, 18 + (I mod 5) * 136, 114 + (I div 5) * 34, 128, 28,
-      QUICK_THEMES[I], QuickThemeButtonClick);
+  begin
+    if I < 5 then
+      MakeBtn(cardThemeEngine, I, 18 + I * 114, 108, 108, 27, QUICK_THEMES[I], QuickThemeButtonClick)
+    else if I = 5 then
+      MakeBtn(cardThemeEngine, I, 18, 140, 128, 27, QUICK_THEMES[I], QuickThemeButtonClick)
+    else
+      MakeBtn(cardThemeEngine, I, 154 + (I - 6) * 110, 140, 102, 27, QUICK_THEMES[I], QuickThemeButtonClick);
+  end;
 
-  MakeLabel(cardThemeEngine, 18, 190, 'Gradient Presets:');
+  MakeLabel(cardThemeEngine, 18, 180, 'Gradient Presets:');
   for I := 0 to 5 do
-    MakeBtn(cardThemeEngine, I, 18 + I * 114, 214, 106, 28, PRESET_NAMES[I], PresetButtonClick);
+    MakeBtn(cardThemeEngine, I, 18 + I * 94, 202, 88, 27, PRESET_NAMES[I], PresetButtonClick);
 
-  MakeLabel(cardThemeEngine, 18, 256, 'Gradient Start:');
+  MakeLabel(cardThemeEngine, 18, 242, 'Gradient Start:');
   pnlGradStartSwatch := TPanel.Create(Self);
   pnlGradStartSwatch.Parent := cardThemeEngine;
-  pnlGradStartSwatch.SetBounds(132, 252, 34, 26);
+  pnlGradStartSwatch.SetBounds(118, 238, 32, 26);
   pnlGradStartSwatch.BevelOuter := bvNone;
-  MakeBtn(cardThemeEngine, 0, 174, 252, 118, 26, 'Pick Start...', PickGradStartClick);
+  MakeBtn(cardThemeEngine, 0, 158, 238, 112, 26, 'Pick Start...', PickGradStartClick);
 
-  MakeLabel(cardThemeEngine, 326, 256, 'Gradient End:');
+  MakeLabel(cardThemeEngine, 304, 242, 'Gradient End:');
   pnlGradEndSwatch := TPanel.Create(Self);
   pnlGradEndSwatch.Parent := cardThemeEngine;
-  pnlGradEndSwatch.SetBounds(424, 252, 34, 26);
+  pnlGradEndSwatch.SetBounds(398, 238, 32, 26);
   pnlGradEndSwatch.BevelOuter := bvNone;
-  MakeBtn(cardThemeEngine, 0, 466, 252, 118, 26, 'Pick End...', PickGradEndClick);
+  MakeBtn(cardThemeEngine, 0, 438, 238, 112, 26, 'Pick End...', PickGradEndClick);
 
-  MakeLabel(cardThemeEngine, 18, 294, 'Live Surface Preview:');
+  MakeLabel(cardThemeEngine, 18, 278, 'Live Surface Preview:');
   pbThemePreview := TPaintBox.Create(Self);
   pbThemePreview.Parent := cardThemeEngine;
-  pbThemePreview.SetBounds(18, 318, 690, 132);
+  pbThemePreview.SetBounds(18, 302, 564, 136);
   pbThemePreview.OnPaint := ThemePreviewPaint;
 
-  // 4. Page 8: Floating Toolbar (moves cardAppClassic cleanly here)
-  pageFloatingBar := MakePage(420);
-  cardFloatControls := MakeCard(pageFloatingBar, 0, 152, 'Floating Language & Voice Bar');
+  // 4. Page 8: Floating Toolbar (4-button capsule configuration)
+  pageFloatingBar := MakePage(242);
+  cardFloatControls := MakeCard(pageFloatingBar, 0, 212, 'Floating Language & Voice Capsule');
   chkTopBarVoiceIcon := TCheckBox.Create(Self);
   chkTopBarVoiceIcon.Parent := cardFloatControls;
-  chkTopBarVoiceIcon.SetBounds(18, 48, 460, 22);
+  chkTopBarVoiceIcon.SetBounds(18, 46, 460, 22);
   chkTopBarVoiceIcon.Caption := 'Show Microphone / Voice Typing button on Floating TopBar';
   chkTopBarVoiceIcon.OnClick := FloatingBarControlChange;
 
-  MakeBtn(cardFloatControls, 0, 18, 82, 196, 30, 'Show / Hide TopBar', btnDashTopBarClick);
-  MakeBtn(cardFloatControls, 0, 224, 82, 196, 30, 'Dock TopBar to Top Edge', FloatingDockTopClick);
+  chkTopBarTransparent := TCheckBox.Create(Self);
+  chkTopBarTransparent.Parent := cardFloatControls;
+  chkTopBarTransparent.SetBounds(18, 72, 460, 22);
+  chkTopBarTransparent.Caption := 'Auto-transparent Floating Capsule when idle';
+  chkTopBarTransparent.OnClick := FloatingBarControlChange;
 
-  lblFloatInfo := MakeLabel(cardFloatControls, 18, 122,
-    'Floating bar supports dragging, screen-edge clamping, position persistence, always-on-top, and DPI awareness.');
+  MakeBtn(cardFloatControls, 0, 18, 104, 176, 30, 'Show / Hide TopBar', btnDashTopBarClick);
+  MakeBtn(cardFloatControls, 0, 204, 104, 192, 30, 'Dock TopBar to Top Edge', FloatingDockTopClick);
 
-  cardAppClassic.Parent := pageFloatingBar;
-  cardAppClassic.Top := 166;
-  pageAppearance.Height := 472;
+  lblFloatInfo := MakeLabel(cardFloatControls, 18, 144,
+    'Floating capsule displays Logo, Language, Voice, and Settings with edge clamping and DPI scaling.');
+  lblFloatInfo.AutoSize := False;
+  lblFloatInfo.Width := 560;
+  lblFloatInfo.Height := 34;
+  lblFloatInfo.WordWrap := True;
+
+  pageAppearance.Height := 466;
 
   // 5. Page 9: Spell Checker
-  pageSpellChecker := MakePage(380);
-  cardSpellOptions := MakeCard(pageSpellChecker, 0, 318, 'Bangla Spell Checker Preferences');
+  pageSpellChecker := MakePage(372);
+  cardSpellOptions := MakeCard(pageSpellChecker, 0, 342, 'Bangla Spell Checker Preferences');
 
   chkSpellIgnoreNumber := TCheckBox.Create(Self);
   chkSpellIgnoreNumber.Parent := cardSpellOptions;
-  chkSpellIgnoreNumber.SetBounds(18, 48, 420, 22);
+  chkSpellIgnoreNumber.SetBounds(18, 46, 420, 22);
   chkSpellIgnoreNumber.Caption := 'Ignore words containing numbers';
   chkSpellIgnoreNumber.OnClick := SpellControlChange;
 
   chkSpellIgnoreSingle := TCheckBox.Create(Self);
   chkSpellIgnoreSingle.Parent := cardSpellOptions;
-  chkSpellIgnoreSingle.SetBounds(18, 78, 420, 22);
+  chkSpellIgnoreSingle.SetBounds(18, 76, 420, 22);
   chkSpellIgnoreSingle.Caption := 'Ignore single-character words';
   chkSpellIgnoreSingle.OnClick := SpellControlChange;
 
   chkSpellIgnoreAncient := TCheckBox.Create(Self);
   chkSpellIgnoreAncient.Parent := cardSpellOptions;
-  chkSpellIgnoreAncient.SetBounds(18, 108, 420, 22);
+  chkSpellIgnoreAncient.SetBounds(18, 106, 420, 22);
   chkSpellIgnoreAncient.Caption := 'Ignore archaic / ancient Bangla spellings';
   chkSpellIgnoreAncient.OnClick := SpellControlChange;
 
   chkSpellIgnoreAssamese := TCheckBox.Create(Self);
   chkSpellIgnoreAssamese.Parent := cardSpellOptions;
-  chkSpellIgnoreAssamese.SetBounds(18, 138, 420, 22);
+  chkSpellIgnoreAssamese.SetBounds(18, 136, 420, 22);
   chkSpellIgnoreAssamese.Caption := 'Ignore Assamese characters';
   chkSpellIgnoreAssamese.OnClick := SpellControlChange;
 
   chkSpellFullSuggestion := TCheckBox.Create(Self);
   chkSpellFullSuggestion.Parent := cardSpellOptions;
-  chkSpellFullSuggestion.SetBounds(18, 168, 420, 22);
+  chkSpellFullSuggestion.SetBounds(18, 166, 460, 22);
   chkSpellFullSuggestion.Caption := 'Generate full dictionary suggestion list (more thorough)';
   chkSpellFullSuggestion.OnClick := SpellControlChange;
 
-  MakeBtn(cardSpellOptions, 0, 18, 210, 220, 34, 'Open Avro Spell Checker', btnDashSpellCheckerClick);
-  lblSpellNote := MakeLabel(cardSpellOptions, 18, 260,
+  MakeBtn(cardSpellOptions, 0, 18, 206, 210, 32, 'Open Avro Spell Checker', btnDashSpellCheckerClick);
+  lblSpellNote := MakeLabel(cardSpellOptions, 18, 254,
     'Changes sync directly with HKCU\Software\OmicronLab\Avro Spell Checker used by AvroSpell.dll.');
+  lblSpellNote.AutoSize := False;
+  lblSpellNote.Width := 560;
+  lblSpellNote.Height := 34;
+  lblSpellNote.WordWrap := True;
 
   // 6. Page 10: Shortcuts (reparents hotkey controls cleanly from cardTypOutput)
   pageShortcuts := MakePage(360);
@@ -1964,17 +1967,20 @@ begin
     '  - Output Encoding Toggle (Unicode / ANSI): Shift + Output key' + #13#10 +
     '  - Launch Spell Checker: Ctrl + Speller key (default Ctrl+F7)' + #13#10 +
     '  - Toggle Voice Typing Panel: Selected Voice Typing hotkey (default Ctrl+Shift+V)');
-  lblShortcutRef.AutoSize := True;
+  lblShortcutRef.AutoSize := False;
+  lblShortcutRef.Width := 560;
+  lblShortcutRef.Height := 112;
+  lblShortcutRef.WordWrap := True;
 
   lblTypOutputTitle.Caption := 'Output Encoding';
   cardTypOutput.Height := 90;
-  pageTyping.Height := 540;
+  pageTyping.Height := 520;
 end;
 
 procedure TfrmAvroXMain.ThemePreviewPaint(Sender: TObject);
 var
   C: TCanvas;
-  R, InnerR, LogoR: TRect;
+  R, InnerR, LogoR, PillR: TRect;
   P: TAvroThemePalette;
   ModeName, EffName: string;
 begin
@@ -1984,38 +1990,40 @@ begin
   R := pbThemePreview.ClientRect;
   P := AvroTheme.Palette;
 
-  DrawGradientSurface(C, R, P.GradientStart, P.GradientEnd, 240, 220);
-
-  InnerR := Rect(R.Left + 12, R.Top + 12, R.Right - 12, R.Bottom - 12);
   C.Brush.Color := P.CardBg;
-  C.FillRect(InnerR);
-  DrawGradientBorder(C, InnerR, P.GradientStart, P.GradientEnd, 8.0);
+  C.FillRect(R);
+  DrawGradientSurface(C, R, P.GradientStart, P.GradientEnd, 235, 215);
 
-  LogoR := Rect(InnerR.Left + 16, InnerR.Top + 18, InnerR.Left + 74, InnerR.Top + 76);
+  InnerR := Rect(R.Left + 10, R.Top + 10, R.Right - 10, R.Bottom - 10);
+  Draw2050GlassCapsule(C, InnerR, P.CardBg, P.GradientStart, P.GradientEnd,
+    P.BorderHighlight, P.UseGradient, P.IsDark, 10.0);
+
+  LogoR := Rect(InnerR.Left + 16, InnerR.Top + 20, InnerR.Left + 74, InnerR.Top + 78);
   DrawAvroXLogo(C, LogoR);
 
   ModeName := AvroTheme.ModeToSettingString(AvroTheme.Mode);
   EffName := AvroXWindowEffect;
   C.Brush.Style := bsClear;
   C.Font.Name := Font.Name;
-  C.Font.Height := -16;
+  C.Font.Height := -15;
   C.Font.Style := [fsBold];
   C.Font.Color := P.TextPrimary;
-  C.TextOut(InnerR.Left + 92, InnerR.Top + 22, 'Avro X Surface Preview - ' + ModeName);
+  C.TextOut(InnerR.Left + 90, InnerR.Top + 18, 'Avro X 2050 Surface - ' + ModeName);
 
-  C.Font.Height := -13;
+  C.Font.Height := -12;
   C.Font.Style := [];
   C.Font.Color := P.TextSecondary;
-  C.TextOut(InnerR.Left + 92, InnerR.Top + 48,
-    Format('Effect: %s | Accent: %s | Gradient: %s -> %s',
+  C.TextOut(InnerR.Left + 90, InnerR.Top + 44,
+    Format('Effect: %s | Accent: %s | Grad: %s -> %s',
     [EffName, AvroXAccentColor, AvroXGradientStart, AvroXGradientEnd]));
 
-  C.Brush.Style := bsSolid;
-  C.Brush.Color := P.Accent;
-  C.FillRect(Rect(InnerR.Left + 92, InnerR.Top + 74, InnerR.Left + 216, InnerR.Top + 98));
+  PillR := Rect(InnerR.Left + 90, InnerR.Top + 70, InnerR.Left + 216, InnerR.Top + 96);
+  DrawRoundedPill(C, PillR, P.Accent, P.BorderHighlight, 8.0);
+  C.Brush.Style := bsClear;
   C.Font.Color := P.AccentText;
   C.Font.Height := -12;
-  C.TextOut(InnerR.Left + 110, InnerR.Top + 79, 'Accent Button');
+  C.Font.Style := [fsBold];
+  DrawText(C.Handle, 'Accent Action', 13, PillR, DT_CENTER or DT_VCENTER or DT_SINGLELINE);
 end;
 
 procedure TfrmAvroXMain.PresetButtonClick(Sender: TObject);
@@ -2128,6 +2136,11 @@ begin
     TopBarVoiceIcon := 'YES'
   else
     TopBarVoiceIcon := 'NO';
+
+  if Assigned(chkTopBarTransparent) and chkTopBarTransparent.Checked then
+    TopBarTransparent := 'YES'
+  else
+    TopBarTransparent := 'NO';
 
   if Assigned(AvroMainForm1) then
     AvroMainForm1.RefreshSettings

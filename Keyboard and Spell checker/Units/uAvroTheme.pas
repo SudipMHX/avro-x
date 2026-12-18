@@ -74,6 +74,7 @@ type
 
       function ApplyFormChrome(const AForm: TForm; const TransientAcrylic: Boolean = False): string;
       procedure ApplyThemeToControlTree(const Root: TWinControl);
+      procedure Card2050Paint(Sender: TObject);
       procedure StyleCard(const APanel: TPanel; const UseAltBg: Boolean = False);
       procedure StyleLabel(const ALabel: TLabel; const Tone: Integer = 0);
 
@@ -106,6 +107,9 @@ procedure DrawVectorMicIcon(const Canvas: TCanvas; const R: TRect;
 procedure DrawVectorGearIcon(const Canvas: TCanvas; const R: TRect; const IconColor: TColor);
 procedure DrawRoundedPill(const Canvas: TCanvas; const R: TRect;
   const FillCol, BorderCol: TColor; const Radius: Single = 7.0);
+procedure Draw2050GlassCapsule(const Canvas: TCanvas; const R: TRect;
+  const BaseCol, GradStart, GradEnd, BorderCol: TColor;
+  const UseGradient, IsDark: Boolean; const Radius: Single = 10.0);
 
 implementation
 
@@ -352,6 +356,129 @@ begin
       if BorderCol <> clNone then
       begin
         Pen := TGPPen.Create(ColorToGP(BorderCol, 200), 1.0);
+        try
+          G.DrawPath(Pen, Path);
+        finally
+          Pen.Free;
+        end;
+      end;
+    finally
+      Path.Free;
+    end;
+  finally
+    G.Free;
+  end;
+end;
+
+procedure Draw2050GlassCapsule(const Canvas: TCanvas; const R: TRect;
+  const BaseCol, GradStart, GradEnd, BorderCol: TColor;
+  const UseGradient, IsDark: Boolean; const Radius: Single);
+var
+  G: TGPGraphics;
+  Path, SheenPath: TGPGraphicsPath;
+  DepthBrush, SheenBrush: TGPLinearGradientBrush;
+  Pen: TGPPen;
+  GradPenBrush: TGPLinearGradientBrush;
+  X, Y, W, H, D, HalfH: Single;
+  TopCol, BotCol: TColor;
+  SheenAlpha: Byte;
+begin
+  if (Canvas = nil) or (R.Width <= 4) or (R.Height <= 4) then
+    Exit;
+
+  X := R.Left + 0.5;
+  Y := R.Top + 0.5;
+  W := R.Width - 1.5;
+  H := R.Height - 1.5;
+  D := Radius * 2.0;
+  if D > H then D := H;
+  if D > W then D := W;
+
+  if UseGradient then
+  begin
+    TopCol := BlendColors(BaseCol, GradStart, 0.14);
+    BotCol := BlendColors(BaseCol, GradEnd, 0.18);
+  end
+  else
+  begin
+    TopCol := BaseCol;
+    if IsDark then
+      BotCol := AdjustColorBrightness(BaseCol, -6)
+    else
+      BotCol := AdjustColorBrightness(BaseCol, -4);
+  end;
+
+  G := TGPGraphics.Create(Canvas.Handle);
+  try
+    G.SetSmoothingMode(SmoothingModeAntiAlias);
+    Path := TGPGraphicsPath.Create;
+    try
+      Path.AddArc(X, Y, D, D, 180, 90);
+      Path.AddArc(X + W - D, Y, D, D, 270, 90);
+      Path.AddArc(X + W - D, Y + H - D, D, D, 0, 90);
+      Path.AddArc(X, Y + H - D, D, D, 90, 90);
+      Path.CloseFigure;
+
+      DepthBrush := TGPLinearGradientBrush.Create(
+        MakePoint(X, Y),
+        MakePoint(X + W, Y + H),
+        ColorToGP(TopCol, 248),
+        ColorToGP(BotCol, 248));
+      try
+        G.FillPath(DepthBrush, Path);
+      finally
+        DepthBrush.Free;
+      end;
+
+      // Upper 42% specular glass sheen
+      HalfH := H * 0.44;
+      if HalfH > 6.0 then
+      begin
+        if IsDark then SheenAlpha := 18 else SheenAlpha := 72;
+        SheenPath := TGPGraphicsPath.Create;
+        try
+          SheenPath.AddArc(X + 1.0, Y + 1.0, D, D, 180, 90);
+          SheenPath.AddArc(X + W - D - 1.0, Y + 1.0, D, D, 270, 90);
+          SheenPath.AddLine(X + W - 1.0, Y + HalfH, X + 1.0, Y + HalfH);
+          SheenPath.CloseFigure;
+
+          SheenBrush := TGPLinearGradientBrush.Create(
+            MakePoint(X, Y),
+            MakePoint(X, Y + HalfH),
+            MakeColor(SheenAlpha, 255, 255, 255),
+            MakeColor(0, 255, 255, 255));
+          try
+            G.FillPath(SheenBrush, SheenPath);
+          finally
+            SheenBrush.Free;
+          end;
+        finally
+          SheenPath.Free;
+        end;
+      end;
+
+      // 1px precision border (gradient on Glass/Aurora/Ocean/Custom, highlight otherwise)
+      if UseGradient then
+      begin
+        GradPenBrush := TGPLinearGradientBrush.Create(
+          MakePoint(X, Y),
+          MakePoint(X + W, Y + H),
+          ColorToGP(GradStart, 185),
+          ColorToGP(GradEnd, 185));
+        try
+          Pen := TGPPen.Create(GradPenBrush, 1.15);
+          try
+            G.DrawPath(Pen, Path);
+          finally
+            Pen.Free;
+          end;
+        finally
+          GradPenBrush.Free;
+        end;
+      end
+      else
+      begin
+        Pen := TGPPen.Create(ColorToGP(BorderCol, 195), 1.0);
         try
           G.DrawPath(Pen, Path);
         finally
@@ -746,6 +873,7 @@ begin
     else if C is TLabel then
     begin
       C.StyleElements := [];
+      TLabel(C).ShowAccelChar := False;
       if TLabel(C).Font.Color = clGrayText then
         TLabel(C).Font.Color := FPalette.TextSecondary
       else
@@ -757,7 +885,60 @@ begin
   end;
 end;
 
+procedure TAvroThemeManager.Card2050Paint(Sender: TObject);
+var
+  PB: TPaintBox;
+  C: TCanvas;
+  R: TRect;
+  BaseCol: TColor;
+  BarTop, BarBot, BarW, BarX: Integer;
+  G: TGPGraphics;
+  AccentBrush: TGPSolidBrush;
+begin
+  if not (Sender is TPaintBox) then
+    Exit;
+  PB := TPaintBox(Sender);
+  C := PB.Canvas;
+  R := PB.ClientRect;
+  if (R.Width <= 4) or (R.Height <= 4) then
+    Exit;
+
+  if PB.Tag = 1 then
+    BaseCol := FPalette.CardAltBg
+  else
+    BaseCol := FPalette.CardBg;
+
+  C.Brush.Color := FPalette.SurfaceBg;
+  C.FillRect(R);
+
+  Draw2050GlassCapsule(C, R, BaseCol, FPalette.GradientStart, FPalette.GradientEnd,
+    FPalette.BorderHighlight, FPalette.UseGradient, FPalette.IsDark, 10.0);
+
+  // Subtle glowing vertical indicator pill beside card header
+  BarX := R.Left + MulDiv(8, PB.CurrentPPI, 96);
+  BarW := MulDiv(3, PB.CurrentPPI, 96);
+  BarTop := R.Top + MulDiv(14, PB.CurrentPPI, 96);
+  BarBot := BarTop + MulDiv(16, PB.CurrentPPI, 96);
+  if BarBot < R.Bottom - 6 then
+  begin
+    G := TGPGraphics.Create(C.Handle);
+    try
+      G.SetSmoothingMode(SmoothingModeAntiAlias);
+      AccentBrush := TGPSolidBrush.Create(ColorToGP(FPalette.Accent, 235));
+      try
+        G.FillRectangle(AccentBrush, MakeRect(Single(BarX), Single(BarTop), Single(BarW), Single(BarBot - BarTop)));
+      finally
+        AccentBrush.Free;
+      end;
+    finally
+      G.Free;
+    end;
+  end;
+end;
+
 procedure TAvroThemeManager.StyleCard(const APanel: TPanel; const UseAltBg: Boolean);
+var
+  PB: TPaintBox;
 begin
   if APanel = nil then
     Exit;
@@ -766,12 +947,29 @@ begin
   APanel.BorderStyle := bsNone;
   APanel.BevelInner := bvNone;
   APanel.BevelOuter := bvNone;
-  APanel.BevelKind := bkFlat;
+  APanel.BevelKind := bkNone;
   if UseAltBg then
     APanel.Color := FPalette.CardAltBg
   else
     APanel.Color := FPalette.CardBg;
   APanel.Font.Color := FPalette.TextPrimary;
+
+  PB := TPaintBox(APanel.FindComponent('pb2050CardBg'));
+  if PB = nil then
+  begin
+    PB := TPaintBox.Create(APanel);
+    PB.Name := 'pb2050CardBg';
+    PB.Parent := APanel;
+    PB.Align := alClient;
+    PB.OnPaint := Card2050Paint;
+  end;
+  if UseAltBg then
+    PB.Tag := 1
+  else
+    PB.Tag := 0;
+  PB.SendToBack;
+  PB.Invalidate;
+
   ApplyThemeToControlTree(APanel);
 end;
 
@@ -780,6 +978,7 @@ begin
   if ALabel = nil then
     Exit;
   ALabel.StyleElements := [];
+  ALabel.ShowAccelChar := False;
   ALabel.Transparent := True;
   case Tone of
     1: ALabel.Font.Color := FPalette.TextSecondary;

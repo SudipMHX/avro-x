@@ -15,9 +15,6 @@
         <Projects Include="Layout Editor\LayoutEditor.dproj">
             <Dependencies/>
         </Projects>
-        <Projects Include="Skin Designer\SkinDesigner.dproj">
-            <Dependencies/>
-        </Projects>
         <Projects Include="Unicode to ascii converter\Unicode_to_Bijoy.dproj">
             <Dependencies/>
         </Projects>
@@ -65,15 +62,6 @@
     <Target Name="LayoutEditor:Make">
         <MSBuild Projects="Layout Editor\LayoutEditor.dproj" Targets="Make"/>
     </Target>
-    <Target Name="SkinDesigner">
-        <MSBuild Projects="Skin Designer\SkinDesigner.dproj"/>
-    </Target>
-    <Target Name="SkinDesigner:Clean">
-        <MSBuild Projects="Skin Designer\SkinDesigner.dproj" Targets="Clean"/>
-    </Target>
-    <Target Name="SkinDesigner:Make">
-        <MSBuild Projects="Skin Designer\SkinDesigner.dproj" Targets="Make"/>
-    </Target>
     <Target Name="Unicode_to_Bijoy">
         <MSBuild Projects="Unicode to ascii converter\Unicode_to_Bijoy.dproj"/>
     </Target>
@@ -84,13 +72,13 @@
         <MSBuild Projects="Unicode to ascii converter\Unicode_to_Bijoy.dproj" Targets="Make"/>
     </Target>
     <Target Name="Build">
-        <CallTarget Targets="Avro_Keyboard;AvroSpell;Avro_Spell_Checker;LayoutEditor;SkinDesigner;Unicode_to_Bijoy"/>
+        <CallTarget Targets="Avro_Keyboard;AvroSpell;Avro_Spell_Checker;LayoutEditor;Unicode_to_Bijoy"/>
     </Target>
     <Target Name="Clean">
-        <CallTarget Targets="Avro_Keyboard:Clean;AvroSpell:Clean;Avro_Spell_Checker:Clean;LayoutEditor:Clean;SkinDesigner:Clean;Unicode_to_Bijoy:Clean"/>
+        <CallTarget Targets="Avro_Keyboard:Clean;AvroSpell:Clean;Avro_Spell_Checker:Clean;LayoutEditor:Clean;Unicode_to_Bijoy:Clean"/>
     </Target>
     <Target Name="Make">
-        <CallTarget Targets="Avro_Keyboard:Make;AvroSpell:Make;Avro_Spell_Checker:Make;LayoutEditor:Make;SkinDesigner:Make;Unicode_to_Bijoy:Make"/>
+        <CallTarget Targets="Avro_Keyboard:Make;AvroSpell:Make;Avro_Spell_Checker:Make;LayoutEditor:Make;Unicode_to_Bijoy:Make"/>
     </Target>
     <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
 </Project>

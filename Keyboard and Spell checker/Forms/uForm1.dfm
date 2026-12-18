@@ -1675,11 +1675,6 @@ object AvroMainForm1: TAvroMainForm1
       ImageIndex = 3
       OnClick = KeyboardLayoutEditorBuildcustomlayouts1Click
     end
-    object SkinDesignerDesignyourownskin1: TMenuItem
-      Caption = 'Skin Designer : Design your own skin'
-      ImageIndex = 4
-      OnClick = SkinDesignerDesignyourownskin1Click
-    end
     object LayoutViewerShowactivekeyboardlayout1: TMenuItem
       Caption = 'Layout Viewer : Show active keyboard layout...'
       ImageIndex = 22
@@ -1866,11 +1861,6 @@ object AvroMainForm1: TAvroMainForm1
         Caption = 'Keyboard Layout Editor : Build custom layouts'
         ImageIndex = 3
         OnClick = KeyboardLayoutEditorBuildcustomlayouts1Click
-      end
-      object SkinDesignerDesignyourownskin2: TMenuItem
-        Caption = 'Skin Designer : Design your own skin'
-        ImageIndex = 4
-        OnClick = SkinDesignerDesignyourownskin1Click
       end
       object LayoutViewerShowactivekeyboardlayout2: TMenuItem
         Caption = 'Layout Viewer : Show active keyboard layout...'
