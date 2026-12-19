@@ -56,6 +56,7 @@ type
       function StartListening(const Kind: TVoiceProviderKind; const Lang: TVoiceLanguage): Boolean;
       procedure StopListening;
       procedure CancelListening;
+      function ConsumeDirectDelta(out DeltaText: string): Boolean;
       function InsertCurrentTranscript(const OverrideText: string; out ErrorMsg: string): Boolean;
       procedure Shutdown;
 
@@ -246,6 +247,14 @@ begin
     FProvider := nil;
   end;
   FState := vssIdle;
+end;
+
+function TVoiceManager.ConsumeDirectDelta(out DeltaText: string): Boolean;
+begin
+  Result := False;
+  DeltaText := '';
+  if FProvider is TBrowserVoiceProvider then
+    Result := TBrowserVoiceProvider(FProvider).TryPopDelta(DeltaText);
 end;
 
 function TVoiceManager.InsertCurrentTranscript(const OverrideText: string; out ErrorMsg: string): Boolean;

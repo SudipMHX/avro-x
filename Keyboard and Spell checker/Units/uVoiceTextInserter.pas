@@ -27,60 +27,80 @@ uses
 
 function SendUnicodeTextViaSendInput(const Text: string): Boolean;
 var
-  Inputs: array of TInput;
-  I, Idx: Integer;
-  Code: Word;
+  Inputs: array[0..3] of TInput;
+  I, EvCount: Integer;
+  Code, Code2: Word;
   Sent: UINT;
+  DelayMs: Cardinal;
 begin
-  Result := False;
+  Result := True;
   if Text = '' then
     Exit(True);
 
-  SetLength(Inputs, Length(Text) * 2);
-  Idx := 0;
-
-  for I := 1 to Length(Text) do
+  I := 1;
+  while I <= Length(Text) do
   begin
     Code := Ord(Text[I]);
     if Code = 10 then
+    begin
+      Inc(I);
       Continue;
+    end;
 
+    ZeroMemory(@Inputs, SizeOf(Inputs));
     if Code = 13 then
     begin
-      ZeroMemory(@Inputs[Idx], SizeOf(TInput));
-      Inputs[Idx].Itype := INPUT_KEYBOARD;
-      Inputs[Idx].ki.wVk := VK_RETURN;
-      Inc(Idx);
-
-      ZeroMemory(@Inputs[Idx], SizeOf(TInput));
-      Inputs[Idx].Itype := INPUT_KEYBOARD;
-      Inputs[Idx].ki.wVk := VK_RETURN;
-      Inputs[Idx].ki.dwFlags := KEYEVENTF_KEYUP;
-      Inc(Idx);
+      Inputs[0].Itype := INPUT_KEYBOARD;
+      Inputs[0].ki.wVk := VK_RETURN;
+      Inputs[1].Itype := INPUT_KEYBOARD;
+      Inputs[1].ki.wVk := VK_RETURN;
+      Inputs[1].ki.dwFlags := KEYEVENTF_KEYUP;
+      EvCount := 2;
+      DelayMs := 4;
+      Inc(I);
+    end
+    else if (Code >= $D800) and (Code <= $DBFF) and (I < Length(Text)) then
+    begin
+      // Surrogate pair sent together cleanly
+      Code2 := Ord(Text[I + 1]);
+      Inputs[0].Itype := INPUT_KEYBOARD;
+      Inputs[0].ki.wScan := Code;
+      Inputs[0].ki.dwFlags := KEYEVENTF_UNICODE;
+      Inputs[1].Itype := INPUT_KEYBOARD;
+      Inputs[1].ki.wScan := Code2;
+      Inputs[1].ki.dwFlags := KEYEVENTF_UNICODE;
+      Inputs[2].Itype := INPUT_KEYBOARD;
+      Inputs[2].ki.wScan := Code;
+      Inputs[2].ki.dwFlags := KEYEVENTF_UNICODE or KEYEVENTF_KEYUP;
+      Inputs[3].Itype := INPUT_KEYBOARD;
+      Inputs[3].ki.wScan := Code2;
+      Inputs[3].ki.dwFlags := KEYEVENTF_UNICODE or KEYEVENTF_KEYUP;
+      EvCount := 4;
+      DelayMs := 4;
+      Inc(I, 2);
     end
     else
     begin
-      ZeroMemory(@Inputs[Idx], SizeOf(TInput));
-      Inputs[Idx].Itype := INPUT_KEYBOARD;
-      Inputs[Idx].ki.wVk := 0;
-      Inputs[Idx].ki.wScan := Code;
-      Inputs[Idx].ki.dwFlags := KEYEVENTF_UNICODE;
-      Inc(Idx);
-
-      ZeroMemory(@Inputs[Idx], SizeOf(TInput));
-      Inputs[Idx].Itype := INPUT_KEYBOARD;
-      Inputs[Idx].ki.wVk := 0;
-      Inputs[Idx].ki.wScan := Code;
-      Inputs[Idx].ki.dwFlags := KEYEVENTF_UNICODE or KEYEVENTF_KEYUP;
-      Inc(Idx);
+      Inputs[0].Itype := INPUT_KEYBOARD;
+      Inputs[0].ki.wScan := Code;
+      Inputs[0].ki.dwFlags := KEYEVENTF_UNICODE;
+      Inputs[1].Itype := INPUT_KEYBOARD;
+      Inputs[1].ki.wScan := Code;
+      Inputs[1].ki.dwFlags := KEYEVENTF_UNICODE or KEYEVENTF_KEYUP;
+      EvCount := 2;
+      // Give target TSF/RichEdit/Chrome input queues breathing room on Bangla conjuncts
+      if Code >= $0900 then
+        DelayMs := 4
+      else
+        DelayMs := 2;
+      Inc(I);
     end;
+
+    Sent := SendInput(EvCount, Inputs[0], SizeOf(TInput));
+    if Sent <> UINT(EvCount) then
+      Exit(False);
+    Sleep(DelayMs);
   end;
-
-  if Idx = 0 then
-    Exit(True);
-
-  Sent := SendInput(Idx, Inputs[0], SizeOf(TInput));
-  Result := Sent = UINT(Idx);
 end;
 
 function SendCtrlV: Boolean;
@@ -124,9 +144,9 @@ begin
       HadText := True;
     end;
     Clipboard.AsText := Text;
-    Sleep(30);
+    Sleep(40);
     Result := SendCtrlV;
-    Sleep(120);
+    Sleep(180);
     if HadText then
       Clipboard.AsText := PrevText
     else

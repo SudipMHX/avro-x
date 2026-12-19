@@ -428,6 +428,7 @@ uses
   WindowsDarkMode,
   uAvroTheme,
   uVoiceManager,
+  uVoiceNormalizer,
   uVoiceTextInserter,
   ufrmAvroXMain,
   ufrmVoicePanel;
@@ -1712,10 +1713,12 @@ end;
 
 procedure TAvroMainForm1.HandleDirectVoiceTranscript(const Text: string; const IsFinal: Boolean);
 var
-  CleanCurr, BasePrev, NewTail, ToSend, Err, TitleStr: string;
+  CleanCurr, BasePrev, DeltaRaw, NewTail, ToSend, Err, TitleStr: string;
   Fg, DestWnd: HWND;
   Buf: array[0..255] of Char;
   Pid: DWORD;
+  HasExactDelta: Boolean;
+  I, MaxLen, CommonIdx, LastSpace: Integer;
 begin
   if (not FDirectDictationActive) or (not IsFinal) then
     Exit;
@@ -1726,31 +1729,64 @@ begin
 
   if VoiceManager.ActiveKind = vpkBrowser then
   begin
-    if SameStr(CleanCurr, FDirectCommittedRaw) then
-      Exit;
-
-    BasePrev := FDirectCommittedRaw;
-    while (BasePrev <> '') and
-      (CharInSet(BasePrev[Length(BasePrev)], [' ', '.', ',', '!', '?', ';', ':']) or
-       (BasePrev[Length(BasePrev)] = WideChar(#$0964))) do
-      Delete(BasePrev, Length(BasePrev), 1);
-
-    if (BasePrev <> '') and StartsText(BasePrev, CleanCurr) then
-      NewTail := Trim(Copy(CleanCurr, Length(BasePrev) + 1, MaxInt))
-    else if BasePrev = '' then
-      NewTail := CleanCurr
-    else if Length(CleanCurr) > Length(BasePrev) then
-      NewTail := Trim(Copy(CleanCurr, Length(BasePrev) + 1, MaxInt))
+    DeltaRaw := '';
+    HasExactDelta := VoiceManager.ConsumeDirectDelta(DeltaRaw);
+    if HasExactDelta and (Trim(DeltaRaw) <> '') then
+    begin
+      NewTail := NormalizeVoiceText(DeltaRaw, CodeToVoiceLanguage(VoiceLanguage),
+        UpperCase(VoiceAutoPunctuation) <> 'NO');
+      FDirectCommittedRaw := CleanCurr;
+    end
     else
-      NewTail := '';
+    begin
+      if SameStr(CleanCurr, FDirectCommittedRaw) then
+        Exit;
 
-    while (NewTail <> '') and
-      (CharInSet(NewTail[1], ['.', ',', '!', '?']) or
-       (NewTail[1] = WideChar(#$0964))) do
-      Delete(NewTail, 1, 1);
-    NewTail := Trim(NewTail);
+      BasePrev := FDirectCommittedRaw;
+      while (BasePrev <> '') and
+        (CharInSet(BasePrev[Length(BasePrev)], [' ', '.', ',', '!', '?', ';', ':']) or
+         (BasePrev[Length(BasePrev)] = WideChar(#$0964))) do
+        Delete(BasePrev, Length(BasePrev), 1);
 
-    FDirectCommittedRaw := CleanCurr;
+      if (BasePrev <> '') and StartsText(BasePrev, CleanCurr) then
+        NewTail := Trim(Copy(CleanCurr, Length(BasePrev) + 1, MaxInt))
+      else if BasePrev = '' then
+        NewTail := CleanCurr
+      else
+      begin
+        // Word-boundary longest common prefix so Bangla words are never sliced mid-cluster
+        MaxLen := Length(BasePrev);
+        if Length(CleanCurr) < MaxLen then
+          MaxLen := Length(CleanCurr);
+        CommonIdx := 0;
+        LastSpace := 0;
+        for I := 1 to MaxLen do
+        begin
+          if BasePrev[I] <> CleanCurr[I] then
+            Break;
+          CommonIdx := I;
+          if CleanCurr[I] = ' ' then
+            LastSpace := I;
+        end;
+        if CommonIdx = Length(BasePrev) then
+          NewTail := Trim(Copy(CleanCurr, CommonIdx + 1, MaxInt))
+        else if LastSpace > 0 then
+          NewTail := Trim(Copy(CleanCurr, LastSpace + 1, MaxInt))
+        else if Length(CleanCurr) > Length(BasePrev) then
+          NewTail := Trim(Copy(CleanCurr, CommonIdx + 1, MaxInt))
+        else
+          NewTail := '';
+      end;
+
+      while (NewTail <> '') and
+        (CharInSet(NewTail[1], ['.', ',', '!', '?']) or
+         (NewTail[1] = WideChar(#$0964))) do
+        Delete(NewTail, 1, 1);
+      NewTail := Trim(NewTail);
+
+      FDirectCommittedRaw := CleanCurr;
+    end;
+
     if NewTail = '' then
       Exit;
   end
@@ -1773,7 +1809,9 @@ begin
     TitleStr := '';
     if GetWindowText(Fg, Buf, Length(Buf)) > 0 then
       TitleStr := string(Buf);
-    if (Pid <> GetCurrentProcessId) and (Pos('Avro X Voice', TitleStr) = 0) then
+    if (Pid <> GetCurrentProcessId) and
+       (Pos('Avro X Voice', TitleStr) = 0) and
+       (Pos('127.0.0.1', TitleStr) = 0) then
       DestWnd := Fg;
   end;
 

@@ -37,6 +37,7 @@ type
       FPendingCmd:   string; // 'run' | 'stop' | 'cancel'
       FProcessInfo:  TProcessInformation;
       FHasProcess:   Boolean;
+      FDeltaQueue:   TStringList;
 
       FOnTranscript: TVoiceTranscriptCallback;
       FOnState:      TVoiceStateCallback;
@@ -69,6 +70,7 @@ type
       procedure StopSession;
       procedure CancelSession;
       procedure Dispose;
+      function TryPopDelta(out DeltaText: string): Boolean;
   end;
 
 implementation
@@ -85,14 +87,35 @@ begin
   FActive := False;
   FPendingCmd := 'run';
   FHasProcess := False;
+  FDeltaQueue := TStringList.Create;
   ZeroMemory(@FProcessInfo, SizeOf(FProcessInfo));
 end;
 
 destructor TBrowserVoiceProvider.Destroy;
 begin
   Dispose;
+  FreeAndNil(FDeltaQueue);
   FreeAndNil(FLock);
   inherited Destroy;
+end;
+
+function TBrowserVoiceProvider.TryPopDelta(out DeltaText: string): Boolean;
+begin
+  Result := False;
+  DeltaText := '';
+  if FLock = nil then
+    Exit;
+  FLock.Enter;
+  try
+    if (FDeltaQueue <> nil) and (FDeltaQueue.Count > 0) then
+    begin
+      DeltaText := FDeltaQueue[0];
+      FDeltaQueue.Delete(0);
+      Result := True;
+    end;
+  finally
+    FLock.Leave;
+  end;
 end;
 
 function TBrowserVoiceProvider.GetKind: TVoiceProviderKind;
@@ -333,7 +356,7 @@ begin
     'const previewEl = document.getElementById("preview");' +
     'const lvlEl = document.getElementById("lvl");' +
     'let rec = null, stream = null, audioCtx = null, rafId = 0, keepRunning = true, closedByHost = false;' +
-    'let finalChunks = [];' +
+    'let finalChunks = [], lastSentFinal = "";' +
     'async function sendEv(obj){ try { await fetch("/event?token="+encodeURIComponent(TOKEN), {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(obj)}); } catch(e){} }' +
     'function stopMedia(){ keepRunning = false; if(rafId) cancelAnimationFrame(rafId); if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } if(audioCtx){ try{audioCtx.close();}catch(e){} audioCtx=null; } }' +
     'async function startMicMeter(){' +
@@ -361,14 +384,18 @@ begin
     '  if(rec){ try{rec.stop();}catch(e){} }' +
     '  if(closeWin) setTimeout(()=>{ try{window.close();}catch(e){} }, 180);' +
     '}' +
-    'document.getElementById("btnStop").onclick = async () => { await sendEv({type:"state", state:"stopped_by_user"}); finish(true); };' +
+    'document.getElementById("btnStop").onclick = async () => {' +
+    '  const latestFinal = finalChunks.join(" ").trim();' +
+    '  await sendEv({type:"state", state:"stopped_by_user", finalText:latestFinal});' +
+    '  finish(true);' +
+    '};' +
     'window.addEventListener("beforeunload", () => { stopMedia(); if(rec){ try{rec.abort();}catch(e){} } if(!closedByHost) navigator.sendBeacon("/event?token="+encodeURIComponent(TOKEN), JSON.stringify({type:"state", state:"window_closed"})); });' +
     'async function pollCmd(){' +
     '  while(keepRunning){' +
     '    try {' +
     '      const r = await fetch("/cmd?token="+encodeURIComponent(TOKEN));' +
     '      const j = await r.json();' +
-    '      if(j.cmd === "stop"){ closedByHost = true; await sendEv({type:"state", state:"stopped_by_host"}); finish(true); break; }' +
+    '      if(j.cmd === "stop"){ closedByHost = true; const lf = finalChunks.join(" ").trim(); await sendEv({type:"state", state:"stopped_by_host", finalText:lf}); finish(true); break; }' +
     '      if(j.cmd === "cancel"){ closedByHost = true; stopMedia(); if(rec){try{rec.abort();}catch(e){}} setTimeout(()=>{try{window.close();}catch(e){}}, 120); break; }' +
     '    } catch(e){ break; }' +
     '    await new Promise(res=>setTimeout(res, 220));' +
@@ -382,20 +409,25 @@ begin
     '  const launchRec = () => {' +
     '    if(!keepRunning) return;' +
     '    rec = new SR(); rec.lang = LANG; rec.continuous = true; rec.interimResults = true;' +
-    '    let sessionFinal = "";' +
+    '    let sessionFinal = "", sentFinalIdx = 0;' +
     '    rec.onstart = () => { statusEl.textContent = "Listening (" + LANG + ")..."; sendEv({type:"state", state:"listening"}); };' +
     '    rec.onresult = (ev) => {' +
-    '      let interim = "", finalized = "";' +
+    '      let interim = "", finalized = "", newlyFinal = "";' +
     '      for(let i=0; i<ev.results.length; i++){' +
     '        const t = ev.results[i][0].transcript;' +
-    '        if(ev.results[i].isFinal) finalized += t + " ";' +
-    '        else interim += t;' +
+    '        if(ev.results[i].isFinal){' +
+    '          finalized += t + " ";' +
+    '          if(i >= sentFinalIdx){ newlyFinal += t + " "; sentFinalIdx = i + 1; }' +
+    '        } else { interim += t; }' +
     '      }' +
     '      const combinedFinal = (finalChunks.join(" ") + " " + finalized).trim();' +
     '      const fullDisplay = (combinedFinal + " " + interim).trim();' +
+    '      const delta = newlyFinal.trim();' +
     '      previewEl.textContent = fullDisplay || "Listening...";' +
     '      sessionFinal = finalized.trim();' +
-    '      sendEv({type:"transcript", text:fullDisplay, finalText:combinedFinal, isFinal:(interim==="" && combinedFinal!=="")});' +
+    '      const hasNewFinal = (delta !== "") || (combinedFinal !== "" && combinedFinal !== lastSentFinal);' +
+    '      if(hasNewFinal) lastSentFinal = combinedFinal;' +
+    '      sendEv({type:"transcript", text:fullDisplay, finalText:combinedFinal, deltaText:delta, isFinal:hasNewFinal});' +
     '    };' +
     '    rec.onerror = (ev) => {' +
     '      if(ev.error === "no-speech" && keepRunning) return;' +
@@ -404,9 +436,15 @@ begin
     '      if(ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "network" || ev.error === "audio-capture"){ finish(false); }' +
     '    };' +
     '    rec.onend = () => {' +
-    '      if(sessionFinal) finalChunks.push(sessionFinal);' +
+    '      if(sessionFinal){ finalChunks.push(sessionFinal); sessionFinal = ""; }' +
+    '      const lf = finalChunks.join(" ").trim();' +
+    '      if(lf && lf !== lastSentFinal){' +
+    '        const d = lf.startsWith(lastSentFinal) ? lf.slice(lastSentFinal.length).trim() : lf;' +
+    '        lastSentFinal = lf;' +
+    '        sendEv({type:"transcript", text:lf, finalText:lf, deltaText:d, isFinal:true});' +
+    '      }' +
     '      if(keepRunning){ setTimeout(launchRec, 120); }' +
-    '      else { sendEv({type:"state", state:"ended", finalText:finalChunks.join(" ").trim()}); }' +
+    '      else { sendEv({type:"state", state:"ended", finalText:lf}); }' +
     '    };' +
     '    try { rec.start(); } catch(e){ sendEv({type:"error", code:"start_failed", message:e.message}); }' +
     '  };' +
@@ -418,7 +456,7 @@ end;
 procedure TBrowserVoiceProvider.HandleCommandGet(AContext: TIdContext;
   ARequestInfo: TIdHTTPRequestInfo; AResponseInfo: TIdHTTPResponseInfo);
 var
-  ReqToken, Doc, BodyStr, EvType, ErrCode, ErrMsg, TextVal, FinalVal, StateVal: string;
+  ReqToken, Doc, BodyStr, EvType, ErrCode, ErrMsg, TextVal, FinalVal, DeltaVal, StateVal: string;
   Stream: TStringStream;
   Parsed: TJSONValue;
   Obj: TJSONObject;
@@ -489,9 +527,19 @@ begin
           begin
             TextVal := Obj.GetValue<string>('text', '');
             FinalVal := Obj.GetValue<string>('finalText', '');
+            DeltaVal := Trim(Obj.GetValue<string>('deltaText', ''));
             IsFinalVal := Obj.GetValue<Boolean>('isFinal', False);
             if IsFinalVal and (FinalVal <> '') then
-              QueueTranscript(FinalVal, True)
+            begin
+              FLock.Enter;
+              try
+                if FDeltaQueue <> nil then
+                  FDeltaQueue.Add(DeltaVal);
+              finally
+                FLock.Leave;
+              end;
+              QueueTranscript(FinalVal, True);
+            end
             else
               QueueTranscript(TextVal, False);
           end
@@ -503,8 +551,18 @@ begin
             else if (StateVal = 'stopped_by_user') or (StateVal = 'stopped_by_host') or (StateVal = 'ended') then
             begin
               FinalVal := Obj.GetValue<string>('finalText', '');
+              DeltaVal := Trim(Obj.GetValue<string>('deltaText', ''));
               if FinalVal <> '' then
+              begin
+                FLock.Enter;
+                try
+                  if FDeltaQueue <> nil then
+                    FDeltaQueue.Add(DeltaVal);
+                finally
+                  FLock.Leave;
+                end;
                 QueueTranscript(FinalVal, True);
+              end;
               FLock.Enter;
               try
                 FActive := False;
@@ -611,6 +669,8 @@ begin
     FToken := GenerateNonce;
     FPendingCmd := 'run';
     FActive := True;
+    if FDeltaQueue <> nil then
+      FDeltaQueue.Clear;
   finally
     FLock.Leave;
   end;
