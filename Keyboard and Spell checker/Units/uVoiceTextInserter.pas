@@ -155,63 +155,73 @@ begin
   Result := False;
 end;
 
-function InsertTextViaClipboardThreadSafe(const Text: string;
-  const UseMainThreadSync: Boolean): Boolean;
+procedure ClipboardPrepareCopy(const Text: string; out HadText, ClipboardOwned, PutOk: Boolean;
+  out PrevText: string);
+var
+  Retry: Integer;
+begin
+  PutOk := False;
+  ClipboardOwned := False;
+  HadText := False;
+  PrevText := '';
+
+  for Retry := 1 to 3 do
+  begin
+    try
+      if Clipboard.HasFormat(CF_UNICODETEXT) then
+      begin
+        PrevText := Clipboard.AsText;
+        HadText := True;
+        ClipboardOwned := True;
+      end
+      else if Clipboard.FormatCount = 0 then
+      begin
+        ClipboardOwned := True;
+      end
+      else
+      begin
+        // Non-text clipboard item (e.g. image/file): preserve it and fall back to SendInput
+        Exit;
+      end;
+
+      Clipboard.AsText := Text;
+      PutOk := True;
+      Exit;
+    except
+      if Retry = 3 then
+        Exit;
+      Sleep(15);
+    end;
+  end;
+end;
+
+procedure ClipboardRestoreCopy(const HadText, ClipboardOwned: Boolean; const PrevText: string);
+begin
+  if not ClipboardOwned then
+    Exit;
+  try
+    if HadText then
+      Clipboard.AsText := PrevText
+    else
+      Clipboard.Clear;
+  except
+  end;
+end;
+
+procedure QueueInsertError(const CB: TVoiceInsertErrorProc; const ErrMsg: string);
+begin
+  if Assigned(CB) and (ErrMsg <> '') then
+    TThread.Queue(nil,
+      procedure
+      begin
+        CB(ErrMsg);
+      end);
+end;
+
+function InsertTextViaClipboardDirect(const Text: string): Boolean;
 var
   HadText, ClipboardOwned, PutOk: Boolean;
   PrevText: string;
-
-  procedure PrepareClipboard;
-  var
-    Retry: Integer;
-  begin
-    PutOk := False;
-    ClipboardOwned := False;
-    HadText := False;
-    PrevText := '';
-
-    for Retry := 1 to 3 do
-    begin
-      try
-        if Clipboard.HasFormat(CF_UNICODETEXT) then
-        begin
-          PrevText := Clipboard.AsText;
-          HadText := True;
-          ClipboardOwned := True;
-        end
-        else if Clipboard.FormatCount = 0 then
-        begin
-          ClipboardOwned := True;
-        end
-        else
-        begin
-          // Non-text clipboard item (e.g. image/file): preserve it and fall back to SendInput
-          Exit;
-        end;
-
-        Clipboard.AsText := Text;
-        PutOk := True;
-        Exit;
-      except
-        if Retry = 3 then
-          Exit;
-        Sleep(15);
-      end;
-    end;
-  end;
-
-  procedure RestoreClipboard;
-  begin
-    if not ClipboardOwned then
-      Exit;
-    try
-      if HadText then
-        Clipboard.AsText := PrevText
-      else
-        Clipboard.Clear;
-    except
-    end;
-  end;
 begin
   Result := False;
   PutOk := False;
@@ -220,15 +230,7 @@ begin
   PrevText := '';
 
   try
-    if UseMainThreadSync then
-      TThread.Synchronize(nil,
-        procedure
-        begin
-          PrepareClipboard;
-        end)
-    else
-      PrepareClipboard;
-
+    ClipboardPrepareCopy(Text, HadText, ClipboardOwned, PutOk, PrevText);
     if not PutOk then
       Exit(False);
 
@@ -236,14 +238,7 @@ begin
     Result := SendCtrlV;
     Sleep(140);
 
-    if UseMainThreadSync then
-      TThread.Synchronize(nil,
-        procedure
-        begin
-          RestoreClipboard;
-        end)
-    else
-      RestoreClipboard;
+    ClipboardRestoreCopy(HadText, ClipboardOwned, PrevText);
   except
     Result := False;
   end;
@@ -272,7 +267,7 @@ begin
 
   if NeedsUnicodeClipboard(Text) then
   begin
-    if InsertTextViaClipboardThreadSafe(Text, False) then
+    if InsertTextViaClipboardDirect(Text) then
       Exit(True);
     if SendUnicodeTextViaSendInput(Text) then
       Exit(True);
@@ -281,7 +276,7 @@ begin
   begin
     if SendUnicodeTextViaSendInput(Text) then
       Exit(True);
-    if InsertTextViaClipboardThreadSafe(Text, False) then
+    if InsertTextViaClipboardDirect(Text) then
       Exit(True);
   end;
 
@@ -303,6 +298,16 @@ type
       FLastInsertedWnd: HWND;
       FLastInsertedText: string;
       FLastInsertedTick: UInt64;
+      FSyncWnd: HWND;
+      FSyncText: string;
+      FSyncPrevText: string;
+      FSyncHadText: Boolean;
+      FSyncClipOwned: Boolean;
+      FSyncPutOk: Boolean;
+      procedure DoForceForeground;
+      procedure DoPrepareClipboard;
+      procedure DoRestoreClipboard;
+      function InsertViaClipboardSynced(const Text: string): Boolean;
     protected
       procedure Execute; override;
     public
@@ -381,6 +386,44 @@ begin
   end;
 end;
 
+procedure TInsertionWorker.DoForceForeground;
+begin
+  ForceForegroundWindow(FSyncWnd);
+end;
+
+procedure TInsertionWorker.DoPrepareClipboard;
+begin
+  ClipboardPrepareCopy(FSyncText, FSyncHadText, FSyncClipOwned, FSyncPutOk, FSyncPrevText);
+end;
+
+procedure TInsertionWorker.DoRestoreClipboard;
+begin
+  ClipboardRestoreCopy(FSyncHadText, FSyncClipOwned, FSyncPrevText);
+end;
+
+function TInsertionWorker.InsertViaClipboardSynced(const Text: string): Boolean;
+begin
+  Result := False;
+  FSyncText := Text;
+  FSyncPrevText := '';
+  FSyncHadText := False;
+  FSyncClipOwned := False;
+  FSyncPutOk := False;
+  try
+    Synchronize(DoPrepareClipboard);
+    if not FSyncPutOk then
+      Exit(False);
+
+    Sleep(25);
+    Result := SendCtrlV;
+    Sleep(140);
+
+    Synchronize(DoRestoreClipboard);
+  except
+    Result := False;
+  end;
+end;
+
 procedure TInsertionWorker.Execute;
 var
   Job: TVoiceInsertJob;
@@ -421,17 +464,14 @@ begin
         CurFg := GetForegroundWindow;
         if CurFg <> Job.TargetWnd then
         begin
-          TThread.Synchronize(nil,
-            procedure
-            begin
-              ForceForegroundWindow(Job.TargetWnd);
-            end);
+          FSyncWnd := Job.TargetWnd;
+          Synchronize(DoForceForeground);
           Sleep(55);
         end;
 
         if NeedsUnicodeClipboard(Job.Text) then
         begin
-          Ok := InsertTextViaClipboardThreadSafe(Job.Text, True);
+          Ok := InsertViaClipboardSynced(Job.Text);
           if not Ok then
             Ok := SendUnicodeTextViaSendInput(Job.Text);
         end
@@ -439,7 +479,7 @@ begin
         begin
           Ok := SendUnicodeTextViaSendInput(Job.Text);
           if not Ok then
-            Ok := InsertTextViaClipboardThreadSafe(Job.Text, True);
+            Ok := InsertViaClipboardSynced(Job.Text);
         end;
         if not Ok then
           ErrMsg := 'Windows blocked simulated text input into the target window.';
@@ -459,13 +499,7 @@ begin
         end;
       end
       else if Assigned(Job.OnError) and (ErrMsg <> '') then
-      begin
-        TThread.Queue(nil,
-          procedure
-          begin
-            Job.OnError(ErrMsg);
-          end);
-      end;
+        QueueInsertError(Job.OnError, ErrMsg);
     end;
   finally
     CoUninitialize;
