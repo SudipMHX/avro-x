@@ -2762,7 +2762,7 @@ begin
     'Product: Avro X (' + EdStr + ', ' + ArchStr + ')' + #13#10 +
     'Version: ' + VerStr + #13#10 +
     'Theme: ' + AvroTheme.ModeToSettingString(AvroTheme.Mode) + ' (' + GetGlassCapabilitySummary + ')' + #13#10 +
-    'Voice Provider: ' + VoiceProvider + ' (' + VoiceLanguage + ')' + #13#10 +
+    'Voice Provider: ' + VoicePrimaryProvider + ' (' + VoiceLanguage + ')' + #13#10 +
     'Developer: Mahatab Hossen Sudip (https://github.com/SudipMHX)' + #13#10 +
     'Repository: https://github.com/SudipMHX/avro-x';
 
