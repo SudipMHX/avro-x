@@ -1318,86 +1318,80 @@ object frmAvroXMain: TfrmAvroXMain
           object imgAboutLogo: TImage
             Left = 18
             Top = 18
-            Width = 60
-            Height = 60
+            Width = 64
+            Height = 64
             Center = True
             Proportional = True
             Stretch = True
             Transparent = True
           end
           object lblAboutTitle: TLabel
-            Left = 92
+            Left = 98
             Top = 16
             Width = 420
             Height = 28
-            Caption = 'AVRO X - Bangla Typing, Reimagined.'
+            Caption = 'Avro X'
             Font.Charset = DEFAULT_CHARSET
             Font.Color = clWindowText
-            Font.Height = -18
+            Font.Height = -20
             Font.Name = 'Segoe UI'
             Font.Style = [fsBold]
             ParentFont = False
           end
           object lblAboutVersion: TLabel
-            Left = 92
-            Top = 48
-            Width = 488
+            Left = 98
+            Top = 44
+            Width = 480
             Height = 19
-            Caption = 'Version'
+            Caption = 'Bangla Typing, Reimagined.'
           end
           object lblAboutDev: TLabel
-            Left = 92
-            Top = 72
-            Width = 488
+            Left = 98
+            Top = 66
+            Width = 480
             Height = 19
-            Caption = 'Developer: Mahatab Hossen Sudip | Base: OmicronLab Avro (MPL-2.0)'
-            Font.Charset = DEFAULT_CHARSET
-            Font.Color = clWindowText
-            Font.Height = -13
-            Font.Name = 'Segoe UI'
-            Font.Style = [fsBold]
-            ParentFont = False
+            Caption = 'Engine Base: Avro Keyboard 5.7 | Modernized by Mahatab Hossen Sudip'
           end
           object lblAboutUpdateStatus: TLabel
             Left = 18
-            Top = 114
-            Width = 560
+            Top = 133
+            Width = 564
             Height = 20
-            Caption = 'Update status: Ready'
+            Caption = 'Updates: Ready (Checks github.com/SudipMHX/avro-x/releases)'
           end
           object btnAboutCheckUpdate: TButton
             Left = 18
-            Top = 152
-            Width = 148
-            Height = 32
+            Top = 160
+            Width = 142
+            Height = 30
             Caption = 'Check for Updates'
             TabOrder = 0
             OnClick = btnAboutCheckUpdateClick
           end
           object btnAboutReleases: TButton
-            Left = 174
-            Top = 152
-            Width = 128
-            Height = 32
+            Left = 168
+            Top = 160
+            Width = 116
+            Height = 30
             Caption = 'Releases'
             TabOrder = 1
             OnClick = btnAboutReleasesClick
           end
           object btnAboutGitHub: TButton
-            Left = 310
-            Top = 152
-            Width = 128
-            Height = 32
-            Caption = 'GitHub'
+            Left = 292
+            Top = 160
+            Width = 124
+            Height = 30
+            Caption = 'Avro X Repo'
             TabOrder = 2
-            OnClick = btnAboutDevGitHubClick
+            OnClick = btnAboutGitHubClick
           end
           object btnAboutPortfolio: TButton
-            Left = 446
-            Top = 152
-            Width = 132
-            Height = 32
-            Caption = 'Portfolio'
+            Left = 186
+            Top = 116
+            Width = 156
+            Height = 30
+            Caption = 'Portfolio Website'
             TabOrder = 3
             OnClick = btnAboutPortfolioClick
           end

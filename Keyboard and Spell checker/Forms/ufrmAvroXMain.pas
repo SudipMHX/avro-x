@@ -303,9 +303,15 @@ type
       chkLayoutViewerSavePos: TCheckBox;
       cmbLayoutViewerSize: TComboBox;
 
-      // About Credits Card (Original Avro Creator & Attribution)
+      // About Page (Hero Badges, Developer & Credits Cards)
+      pbAboutHeroBadges: TPaintBox;
+      pnlAboutHeroRule: TPanel;
+      btnAboutCopyInfo: TButton;
+      cardAboutDeveloper: TPanel;
+      lblAboutDevKey1, lblAboutDevVal1, lblAboutDevKey2, lblAboutDevVal2, lblAboutDevKey3, lblAboutDevVal3: TLabel;
       cardAboutCredits: TPanel;
-      lblAboutCreditsBody: TLabel;
+      lblAboutCredKey1, lblAboutCredVal1, lblAboutCredKey2, lblAboutCredVal2, lblAboutCredKey3, lblAboutCredVal3,
+      lblAboutCredKey4, lblAboutCredVal4: TLabel;
 
       // Page 9: Spell Checker
       pageSpellChecker: TPanel;
@@ -349,7 +355,11 @@ type
       procedure FloatingBarControlChange(Sender: TObject);
       procedure FloatingDockTopClick(Sender: TObject);
       procedure LayoutViewerPrefChange(Sender: TObject);
+      procedure AboutBadgesPaint(Sender: TObject);
+      procedure AboutCopyInfoClick(Sender: TObject);
       procedure AboutOmicronLabClick(Sender: TObject);
+      procedure AboutUpstreamClick(Sender: TObject);
+      procedure AboutLicenseClick(Sender: TObject);
       procedure SpellControlChange(Sender: TObject);
       procedure LoadSpellCheckerSettings;
       procedure SaveSpellCheckerSettings;
@@ -376,6 +386,7 @@ var
 implementation
 
 uses
+  Vcl.Clipbrd,
   uForm1,
   Vcl.Themes,
   uTopBar,
@@ -638,7 +649,7 @@ begin
 
     Ver := TFileVersion.Create;
     try
-      lblAboutVersion.Caption := Format('Avro X (Engine Base %d.%d.%d.%d) - MPL-2.0 Open Source License',
+      lblAboutVersion.Caption := Format('Version %d.%d.%d.%d  |  Bangla Typing, Reimagined.',
         [Ver.VerMajor, Ver.VerMinor, Ver.VerRelease, Ver.VerBuild]);
     finally
       Ver.Free;
@@ -697,7 +708,7 @@ end;
 procedure TfrmAvroXMain.ApplyTheme;
 var
   P: TAvroThemePalette;
-  Cards: array[0..22] of TPanel;
+  Cards: array[0..23] of TPanel;
   I: Integer;
 begin
   P := AvroTheme.Palette;
@@ -747,7 +758,8 @@ begin
   Cards[19] := cardSpellOptions;
   Cards[20] := cardShortcuts;
   Cards[21] := cardLayoutViewerPrefs;
-  Cards[22] := cardAboutCredits;
+  Cards[22] := cardAboutDeveloper;
+  Cards[23] := cardAboutCredits;
   for I := Low(Cards) to High(Cards) do
   begin
     if Cards[I] = nil then
@@ -761,13 +773,38 @@ begin
   AvroTheme.StyleLabel(lblBrandTagline, 2);
   AvroTheme.StyleLabel(lblPageTitle, 0);
   AvroTheme.StyleLabel(lblPageDesc, 1);
-  AvroTheme.StyleLabel(lblAboutDev, 0);
+  AvroTheme.StyleLabel(lblAboutTitle, 0);
+  AvroTheme.StyleLabel(lblAboutVersion, 1);
+  AvroTheme.StyleLabel(lblAboutDev, 1);
   AvroTheme.StyleLabel(lblAboutUpdateStatus, 1);
   AvroTheme.StyleLabel(lblFloatInfo, 1);
   AvroTheme.StyleLabel(lblSpellNote, 1);
   AvroTheme.StyleLabel(lblShortcutRef, 1);
-  AvroTheme.StyleLabel(lblAboutCreditsBody, 1);
   AvroTheme.StyleLabel(lblTopBarOpacity, 1);
+  AvroTheme.StyleLabel(lblAboutDevKey1, 2);
+  AvroTheme.StyleLabel(lblAboutDevVal1, 0);
+  AvroTheme.StyleLabel(lblAboutDevKey2, 2);
+  AvroTheme.StyleLabel(lblAboutDevVal2, 1);
+  AvroTheme.StyleLabel(lblAboutDevKey3, 2);
+  AvroTheme.StyleLabel(lblAboutDevVal3, 1);
+  if Assigned(lblAboutDevVal3) then
+    lblAboutDevVal3.Caption := GetGlassCapabilitySummary + '  |  Theme: ' + AvroTheme.ModeToSettingString(AvroTheme.Mode);
+  AvroTheme.StyleLabel(lblAboutCredKey1, 2);
+  AvroTheme.StyleLabel(lblAboutCredVal1, 0);
+  AvroTheme.StyleLabel(lblAboutCredKey2, 2);
+  AvroTheme.StyleLabel(lblAboutCredVal2, 1);
+  AvroTheme.StyleLabel(lblAboutCredKey3, 2);
+  AvroTheme.StyleLabel(lblAboutCredVal3, 1);
+  AvroTheme.StyleLabel(lblAboutCredKey4, 2);
+  AvroTheme.StyleLabel(lblAboutCredVal4, 1);
+  if Assigned(pnlAboutHeroRule) then
+  begin
+    pnlAboutHeroRule.StyleElements := [];
+    pnlAboutHeroRule.ParentBackground := False;
+    pnlAboutHeroRule.Color := P.BorderSubtle;
+  end;
+  if Assigned(pbAboutHeroBadges) then
+    pbAboutHeroBadges.Invalidate;
 
   for I := Low(FNavBtns) to High(FNavBtns) do
   begin
@@ -1996,7 +2033,7 @@ var
   SideBrand, SideAbout: Integer;
 begin
   SideBrand := MulDiv(34, CurrentPPI, 96);
-  SideAbout := MulDiv(60, CurrentPPI, 96);
+  SideAbout := MulDiv(64, CurrentPPI, 96);
   if Assigned(imgBrandLogo) then
     AssignAvroXLogoToImage(imgBrandLogo, SideBrand);
   if Assigned(imgAboutLogo) then
@@ -2385,27 +2422,66 @@ begin
   cmbLayoutViewerSize.Items.Add('120%');
   cmbLayoutViewerSize.OnChange := LayoutViewerPrefChange;
 
-  // 9. Compact About Hero + Original Avro Creator & Contributors Credit Card (fits cleanly!)
-  btnAboutCheckUpdate.Top := S(146);
-  btnAboutReleases.Top := S(146);
-  btnAboutGitHub.Top := S(146);
-  btnAboutPortfolio.Top := S(146);
-  lblAboutUpdateStatus.Top := S(110);
-  cardAboutHero.Height := S(194);
+  // 9. Modern About Page: Hero + Badges, Developer & Credits Cards
+  imgAboutLogo.SetBounds(S(18), S(18), S(64), S(64));
+  lblAboutTitle.SetBounds(S(98), S(14), S(470), S(28));
+  lblAboutTitle.Font.Height := -S(20);
+  lblAboutTitle.Font.Style := [fsBold];
+  lblAboutVersion.SetBounds(S(98), S(44), S(470), S(19));
+  lblAboutDev.SetBounds(S(98), S(65), S(470), S(19));
+  lblAboutDev.Font.Style := [];
 
-  cardAboutCredits := MakeCard(pageAbout, 206, 250, 'Original Avro Keyboard Creator & Credits');
-  lblAboutCreditsBody := MakeLabel(cardAboutCredits, 18, 40,
-    'Original Creator: Mehdi Hasan Khan (OmicronLab)' + #13#10 +
-    'Core Contributors: M.M. Rifat-Un-Nabi (Keyboard Hook, Font Fixer, IComplex),' + #13#10 +
-    '  Md. Tanbin Islam Siyam (Fonts & Art), Jayed Ahsan Saad (Delphi),' + #13#10 +
-    '  Raiyan Kamal, Sumaiya Nazmun, Nipon Haque & Shabab Mustafa.' + #13#10 +
-    'Avro X Modernization: Mahatab Hossen Sudip (github.com/SudipMHX)' + #13#10 +
-    'Upstream: github.com/mugli/Avro-Keyboard | MPL-2.0 (c) OmicronLab');
-  lblAboutCreditsBody.AutoSize := False;
-  lblAboutCreditsBody.Width := S(564);
-  lblAboutCreditsBody.Height := S(156);
-  lblAboutCreditsBody.WordWrap := True;
-  MakeBtn(cardAboutCredits, 0, 18, 204, 218, 32, 'Visit OmicronLab (Original)', AboutOmicronLabClick);
+  pbAboutHeroBadges := TPaintBox.Create(Self);
+  pbAboutHeroBadges.Parent := cardAboutHero;
+  pbAboutHeroBadges.SetBounds(S(98), S(90), S(480), S(24));
+  pbAboutHeroBadges.OnPaint := AboutBadgesPaint;
+
+  pnlAboutHeroRule := TPanel.Create(Self);
+  pnlAboutHeroRule.Parent := cardAboutHero;
+  pnlAboutHeroRule.BevelOuter := bvNone;
+  pnlAboutHeroRule.SetBounds(S(18), S(124), S(564), 1);
+
+  lblAboutUpdateStatus.SetBounds(S(18), S(133), S(564), S(20));
+  btnAboutCheckUpdate.SetBounds(S(18), S(160), S(142), S(30));
+  btnAboutReleases.SetBounds(S(168), S(160), S(116), S(30));
+  btnAboutGitHub.SetBounds(S(292), S(160), S(124), S(30));
+  btnAboutGitHub.Caption := 'Avro X Repo';
+  btnAboutGitHub.OnClick := btnAboutGitHubClick;
+  btnAboutCopyInfo := MakeBtn(cardAboutHero, 0, 424, 160, 136, 30, 'Copy Build Info', AboutCopyInfoClick);
+  cardAboutHero.Height := S(204);
+
+  cardAboutDeveloper := MakeCard(pageAbout, 216, 158, 'Lead Developer & Avro X Modernization');
+  lblAboutDevKey1 := MakeLabel(cardAboutDeveloper, 18, 44, 'Developer:');
+  lblAboutDevVal1 := MakeLabel(cardAboutDeveloper, 142, 44, 'Mahatab Hossen Sudip');
+  lblAboutDevVal1.Font.Style := [fsBold];
+  lblAboutDevKey2 := MakeLabel(cardAboutDeveloper, 18, 66, 'Architecture:');
+  lblAboutDevVal2 := MakeLabel(cardAboutDeveloper, 142, 66, 'Fluent & Glass UI, Theme Studio, Native Voice Typing');
+  lblAboutDevKey3 := MakeLabel(cardAboutDeveloper, 18, 88, 'Active Surface:');
+  lblAboutDevVal3 := MakeLabel(cardAboutDeveloper, 142, 88, GetGlassCapabilitySummary);
+  MakeBtn(cardAboutDeveloper, 0, 18, 116, 160, 30, 'GitHub (@SudipMHX)', btnAboutDevGitHubClick);
+  btnAboutPortfolio.Parent := cardAboutDeveloper;
+  btnAboutPortfolio.SetBounds(S(186), S(116), S(156), S(30));
+  btnAboutPortfolio.Caption := 'Portfolio Website';
+
+  cardAboutCredits := MakeCard(pageAbout, 386, 246, 'Original Avro Keyboard Heritage & Credits');
+  lblAboutCredKey1 := MakeLabel(cardAboutCredits, 18, 44, 'Original Creator:');
+  lblAboutCredVal1 := MakeLabel(cardAboutCredits, 142, 44, 'Mehdi Hasan Khan (OmicronLab)');
+  lblAboutCredVal1.Font.Style := [fsBold];
+  lblAboutCredKey2 := MakeLabel(cardAboutCredits, 18, 66, 'Core Team:');
+  lblAboutCredVal2 := MakeLabel(cardAboutCredits, 142, 66,
+    'M.M. Rifat-Un-Nabi (Keyboard Hook, Font Fixer, IComplex), Md. Tanbin Islam Siyam (Fonts & Art), ' +
+    'Jayed Ahsan Saad (Delphi), Raiyan Kamal, Sumaiya Nazmun, Nipon Haque & Shabab Mustafa');
+  lblAboutCredVal2.AutoSize := False;
+  lblAboutCredVal2.Width := S(440);
+  lblAboutCredVal2.Height := S(56);
+  lblAboutCredVal2.WordWrap := True;
+  lblAboutCredKey3 := MakeLabel(cardAboutCredits, 18, 128, 'Upstream Base:');
+  lblAboutCredVal3 := MakeLabel(cardAboutCredits, 142, 128, 'github.com/mugli/Avro-Keyboard (Phonetic & Fixed IME)');
+  lblAboutCredKey4 := MakeLabel(cardAboutCredits, 18, 150, 'License:');
+  lblAboutCredVal4 := MakeLabel(cardAboutCredits, 142, 150, 'Mozilla Public License 2.0 (MPL-2.0) - Original engine preserved');
+  MakeBtn(cardAboutCredits, 0, 18, 196, 162, 30, 'Visit OmicronLab', AboutOmicronLabClick);
+  MakeBtn(cardAboutCredits, 0, 188, 196, 152, 30, 'Upstream GitHub', AboutUpstreamClick);
+  MakeBtn(cardAboutCredits, 0, 348, 196, 142, 30, 'MPL-2.0 License', AboutLicenseClick);
 end;
 
 procedure TfrmAvroXMain.ThemePreviewPaint(Sender: TObject);
@@ -2603,9 +2679,119 @@ begin
   SaveSettings;
 end;
 
+procedure TfrmAvroXMain.AboutBadgesPaint(Sender: TObject);
+var
+  C: TCanvas;
+  P: TAvroThemePalette;
+  X, PillH, Gap, PadX, TextW: Integer;
+  Labels: array[0..2] of string;
+  Fills: array[0..2] of TColor;
+  Borders: array[0..2] of TColor;
+  R: TRect;
+  I: Integer;
+begin
+  if not Assigned(pbAboutHeroBadges) then
+    Exit;
+  P := AvroTheme.Palette;
+  C := pbAboutHeroBadges.Canvas;
+
+  {$IFDEF WIN64}
+  Labels[0] := 'Win64 Native';
+  {$ELSE}
+  Labels[0] := 'Win32 Native';
+  {$ENDIF}
+  {$IFDEF PortableOn}
+  Labels[1] := 'Portable Edition';
+  {$ELSE}
+  Labels[1] := 'Standard Edition';
+  {$ENDIF}
+  Labels[2] := 'MPL-2.0 Open Source';
+
+  Fills[0] := BlendColors(P.CardBg, P.Accent, 0.24);
+  Borders[0] := P.Accent;
+  Fills[1] := P.CardAltBg;
+  Borders[1] := P.BorderHighlight;
+  Fills[2] := P.CardAltBg;
+  Borders[2] := P.BorderSubtle;
+
+  C.Font.Name := ResolveFontFamily;
+  C.Font.Height := -MulDiv(11, CurrentPPI, 96);
+  C.Font.Style := [fsBold];
+
+  X := 0;
+  Gap := MulDiv(8, CurrentPPI, 96);
+  PadX := MulDiv(10, CurrentPPI, 96);
+  PillH := pbAboutHeroBadges.Height - 1;
+
+  for I := 0 to 2 do
+  begin
+    TextW := C.TextWidth(Labels[I]) + PadX * 2;
+    R := Rect(X, 1, X + TextW, PillH);
+    DrawRoundedPill(C, R, Fills[I], Borders[I], 6.0);
+    C.Brush.Style := bsClear;
+    C.Font.Color := ContrastTextColor(Fills[I]);
+    DrawText(C.Handle, PChar(Labels[I]), Length(Labels[I]), R,
+      DT_CENTER or DT_VCENTER or DT_SINGLELINE or DT_NOPREFIX);
+    X := R.Right + Gap;
+  end;
+end;
+
+procedure TfrmAvroXMain.AboutCopyInfoClick(Sender: TObject);
+var
+  Ver: TFileVersion;
+  VerStr, ArchStr, EdStr, Summary: string;
+begin
+  Ver := TFileVersion.Create;
+  try
+    VerStr := Format('%d.%d.%d.%d', [Ver.VerMajor, Ver.VerMinor, Ver.VerRelease, Ver.VerBuild]);
+  finally
+    Ver.Free;
+  end;
+  {$IFDEF WIN64}
+  ArchStr := 'Win64 Native';
+  {$ELSE}
+  ArchStr := 'Win32 Native';
+  {$ENDIF}
+  {$IFDEF PortableOn}
+  EdStr := 'Portable Edition';
+  {$ELSE}
+  EdStr := 'Standard Edition';
+  {$ENDIF}
+
+  Summary :=
+    'Product: Avro X (' + EdStr + ', ' + ArchStr + ')' + #13#10 +
+    'Version: ' + VerStr + #13#10 +
+    'Theme: ' + AvroTheme.ModeToSettingString(AvroTheme.Mode) + ' (' + GetGlassCapabilitySummary + ')' + #13#10 +
+    'Voice Provider: ' + VoiceProvider + ' (' + VoiceLanguage + ')' + #13#10 +
+    'Developer: Mahatab Hossen Sudip (https://github.com/SudipMHX)' + #13#10 +
+    'Repository: https://github.com/SudipMHX/avro-x';
+
+  try
+    Clipboard.AsText := Summary;
+    if Assigned(lblAboutUpdateStatus) then
+    begin
+      lblAboutUpdateStatus.Caption := 'Build & diagnostic info copied to clipboard.';
+      lblAboutUpdateStatus.Font.Color := AvroTheme.Palette.StatusSuccess;
+    end;
+  except
+    if Assigned(lblAboutUpdateStatus) then
+      lblAboutUpdateStatus.Caption := 'Could not access clipboard cleanly.';
+  end;
+end;
+
 procedure TfrmAvroXMain.AboutOmicronLabClick(Sender: TObject);
 begin
   Execute_Something('https://www.omicronlab.com');
+end;
+
+procedure TfrmAvroXMain.AboutUpstreamClick(Sender: TObject);
+begin
+  Execute_Something('https://github.com/mugli/Avro-Keyboard');
+end;
+
+procedure TfrmAvroXMain.AboutLicenseClick(Sender: TObject);
+begin
+  Execute_Something('https://www.mozilla.org/en-US/MPL/2.0/');
 end;
 
 procedure TfrmAvroXMain.FloatingDockTopClick(Sender: TObject);
