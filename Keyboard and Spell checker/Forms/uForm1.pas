@@ -344,6 +344,9 @@ type
       FDirectDictationActive: Boolean;
       FDirectCommittedRaw:   string;
       FDirectInsertedAny:    Boolean;
+      FDirectLastPunctuated: Boolean;
+      FDirectLastWasBangla:  Boolean;
+      FDirectLastTargetWnd:  HWND;
 
       procedure ChangeTypingStyle(const sStyle: string);
       function IgnorableWindow(const lngHWND: HWND): Boolean;
@@ -367,6 +370,7 @@ type
       procedure HandleDirectVoiceState(const State: TVoiceSessionState; const StatusMsg: string);
       procedure HandleDirectVoiceTranscript(const Text: string; const IsFinal: Boolean);
       procedure HandleDirectVoiceError(const Code, Msg, Guidance: string);
+      procedure HandleDirectInsertError(const ErrMsg: string);
     public
       { Public declarations }
       KeyboardModeChanged: Boolean;
@@ -1677,9 +1681,13 @@ begin
     Exit;
   end;
 
+  ClearInsertionQueue;
   VoiceManager.CaptureTargetWindow([TopBar.Handle, Self.Handle]);
   FDirectCommittedRaw := '';
   FDirectInsertedAny := False;
+  FDirectLastPunctuated := False;
+  FDirectLastWasBangla := CodeToVoiceLanguage(VoiceLanguage) = vlBanglaBD;
+  FDirectLastTargetWnd := VoiceManager.TargetWindow;
   FDirectDictationActive := True;
 
   VoiceManager.OnUIState := HandleDirectVoiceState;
@@ -1695,6 +1703,8 @@ begin
 end;
 
 procedure TAvroMainForm1.HandleDirectVoiceState(const State: TVoiceSessionState; const StatusMsg: string);
+var
+  TrailPunc: string;
 begin
   if State = vssListening then
   begin
@@ -1704,6 +1714,17 @@ begin
   end
   else if State in [vssIdle, vssSuccess, vssError] then
   begin
+    if (State = vssSuccess) and FDirectDictationActive and FDirectInsertedAny and
+       (UpperCase(VoiceAutoPunctuation) <> 'NO') and (not FDirectLastPunctuated) then
+    begin
+      if FDirectLastWasBangla then
+        TrailPunc := #$0964
+      else
+        TrailPunc := '.';
+      if (FDirectLastTargetWnd <> 0) and IsWindow(FDirectLastTargetWnd) then
+        EnqueueTextInsertion(FDirectLastTargetWnd, TrailPunc, HandleDirectInsertError);
+      FDirectLastPunctuated := True;
+    end;
     FDirectDictationActive := False;
   end;
 
@@ -1711,19 +1732,25 @@ begin
     TopBar.InvalidateVoiceButton;
 end;
 
+procedure TAvroMainForm1.HandleDirectInsertError(const ErrMsg: string);
+begin
+  HandleDirectVoiceError('insert_failed', ErrMsg, 'Click inside the target editor and try again.');
+end;
+
 procedure TAvroMainForm1.HandleDirectVoiceTranscript(const Text: string; const IsFinal: Boolean);
 var
-  CleanCurr, BasePrev, DeltaRaw, NewTail, ToSend, Err, TitleStr: string;
+  CleanCurr, BasePrev, DeltaRaw, NewTail, ToSend, TitleStr: string;
   Fg, DestWnd: HWND;
   Buf: array[0..255] of Char;
   Pid: DWORD;
   HasExactDelta: Boolean;
   I, MaxLen, CommonIdx, LastSpace: Integer;
+  LastCh: WideChar;
 begin
   if (not FDirectDictationActive) or (not IsFinal) then
     Exit;
 
-  CleanCurr := Trim(Text);
+  CleanCurr := CleanLiveVoiceSegment(Text);
   if CleanCurr = '' then
     Exit;
 
@@ -1733,8 +1760,8 @@ begin
     HasExactDelta := VoiceManager.ConsumeDirectDelta(DeltaRaw);
     if HasExactDelta and (Trim(DeltaRaw) <> '') then
     begin
-      NewTail := NormalizeVoiceText(DeltaRaw, CodeToVoiceLanguage(VoiceLanguage),
-        UpperCase(VoiceAutoPunctuation) <> 'NO');
+      // Clean spacing & Unicode safely without adding premature Dari mid-sentence
+      NewTail := CleanLiveVoiceSegment(DeltaRaw);
       FDirectCommittedRaw := CleanCurr;
     end
     else
@@ -1754,7 +1781,7 @@ begin
         NewTail := CleanCurr
       else
       begin
-        // Word-boundary longest common prefix so Bangla words are never sliced mid-cluster
+        // Word-boundary longest common prefix so Bangla combining clusters are never sliced
         MaxLen := Length(BasePrev);
         if Length(CleanCurr) < MaxLen then
           MaxLen := Length(CleanCurr);
@@ -1782,7 +1809,7 @@ begin
         (CharInSet(NewTail[1], ['.', ',', '!', '?']) or
          (NewTail[1] = WideChar(#$0964))) do
         Delete(NewTail, 1, 1);
-      NewTail := Trim(NewTail);
+      NewTail := CleanLiveVoiceSegment(NewTail);
 
       FDirectCommittedRaw := CleanCurr;
     end;
@@ -1800,6 +1827,10 @@ begin
   else
     ToSend := NewTail;
 
+  LastCh := NewTail[Length(NewTail)];
+  FDirectLastPunctuated := CharInSet(LastCh, ['.', ',', '!', '?', ';', ':']) or (LastCh = WideChar(#$0964));
+  FDirectLastWasBangla := (Ord(LastCh) >= $0980) and (Ord(LastCh) <= $09FF);
+
   DestWnd := VoiceManager.TargetWindow;
   Fg := GetForegroundWindow;
   if (Fg <> 0) and IsWindow(Fg) then
@@ -1815,8 +1846,9 @@ begin
       DestWnd := Fg;
   end;
 
-  if InsertTextIntoTarget(DestWnd, ToSend, Err) then
-    FDirectInsertedAny := True;
+  FDirectLastTargetWnd := DestWnd;
+  EnqueueTextInsertion(DestWnd, ToSend, HandleDirectInsertError);
+  FDirectInsertedAny := True;
 end;
 
 procedure TAvroMainForm1.HandleDirectVoiceError(const Code, Msg, Guidance: string);

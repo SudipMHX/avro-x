@@ -240,6 +240,7 @@ end;
 
 procedure TVoiceManager.CancelListening;
 begin
+  ClearInsertionQueue;
   if FProvider <> nil then
   begin
     FProvider.CancelSession;
@@ -271,6 +272,7 @@ end;
 
 procedure TVoiceManager.Shutdown;
 begin
+  ShutdownInsertionQueue;
   if FProvider <> nil then
   begin
     try

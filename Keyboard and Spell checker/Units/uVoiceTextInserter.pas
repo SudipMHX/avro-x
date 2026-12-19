@@ -13,12 +13,23 @@ interface
 
 uses
   Winapi.Windows,
+  Winapi.ActiveX,
   System.SysUtils,
+  System.Classes,
+  System.SyncObjs,
+  System.Generics.Collections,
   Vcl.Clipbrd,
   Vcl.Forms;
 
+type
+  TVoiceInsertErrorProc = procedure(const ErrorMsg: string) of object;
+
 function InsertTextIntoTarget(const TargetWnd: HWND; const Text: string;
   out ErrorMsg: string): Boolean;
+procedure EnqueueTextInsertion(const TargetWnd: HWND; const Text: string;
+  const OnError: TVoiceInsertErrorProc = nil);
+procedure ClearInsertionQueue;
+procedure ShutdownInsertionQueue;
 
 implementation
 
@@ -128,29 +139,111 @@ begin
   Result := Sent = 4;
 end;
 
-function InsertTextViaClipboardFallback(const Text: string): Boolean;
+function NeedsUnicodeClipboard(const Text: string): Boolean;
 var
-  HadText: Boolean;
+  I: Integer;
+  C: Word;
+begin
+  if Length(Text) > 8 then
+    Exit(True);
+  for I := 1 to Length(Text) do
+  begin
+    C := Ord(Text[I]);
+    if C >= $0100 then
+      Exit(True);
+  end;
+  Result := False;
+end;
+
+function InsertTextViaClipboardThreadSafe(const Text: string;
+  const UseMainThreadSync: Boolean): Boolean;
+var
+  HadText, ClipboardOwned, PutOk: Boolean;
   PrevText: string;
+
+  procedure PrepareClipboard;
+  var
+    Retry: Integer;
+  begin
+    PutOk := False;
+    ClipboardOwned := False;
+    HadText := False;
+    PrevText := '';
+
+    for Retry := 1 to 3 do
+    begin
+      try
+        if Clipboard.HasFormat(CF_UNICODETEXT) then
+        begin
+          PrevText := Clipboard.AsText;
+          HadText := True;
+          ClipboardOwned := True;
+        end
+        else if Clipboard.FormatCount = 0 then
+        begin
+          ClipboardOwned := True;
+        end
+        else
+        begin
+          // Non-text clipboard item (e.g. image/file): preserve it and fall back to SendInput
+          Exit;
+        end;
+
+        Clipboard.AsText := Text;
+        PutOk := True;
+        Exit;
+      except
+        if Retry = 3 then
+          Exit;
+        Sleep(15);
+      end;
+    end;
+  end;
+
+  procedure RestoreClipboard;
+  begin
+    if not ClipboardOwned then
+      Exit;
+    try
+      if HadText then
+        Clipboard.AsText := PrevText
+      else
+        Clipboard.Clear;
+    except
+    end;
+  end;
 begin
   Result := False;
+  PutOk := False;
+  ClipboardOwned := False;
   HadText := False;
   PrevText := '';
 
   try
-    if Clipboard.HasFormat(CF_UNICODETEXT) then
-    begin
-      PrevText := Clipboard.AsText;
-      HadText := True;
-    end;
-    Clipboard.AsText := Text;
-    Sleep(40);
-    Result := SendCtrlV;
-    Sleep(180);
-    if HadText then
-      Clipboard.AsText := PrevText
+    if UseMainThreadSync then
+      TThread.Synchronize(nil,
+        procedure
+        begin
+          PrepareClipboard;
+        end)
     else
-      Clipboard.Clear;
+      PrepareClipboard;
+
+    if not PutOk then
+      Exit(False);
+
+    Sleep(25);
+    Result := SendCtrlV;
+    Sleep(140);
+
+    if UseMainThreadSync then
+      TThread.Synchronize(nil,
+        procedure
+        begin
+          RestoreClipboard;
+        end)
+    else
+      RestoreClipboard;
   except
     Result := False;
   end;
@@ -162,11 +255,8 @@ begin
   Result := False;
   ErrorMsg := '';
 
-  if Trim(Text) = '' then
-  begin
-    ErrorMsg := 'No recognized text to insert.';
-    Exit(False);
-  end;
+  if Text = '' then
+    Exit(True);
 
   if (TargetWnd = 0) or (not IsWindow(TargetWnd)) then
   begin
@@ -177,17 +267,266 @@ begin
   if GetForegroundWindow <> TargetWnd then
   begin
     ForceForegroundWindow(TargetWnd);
-    Sleep(75);
+    Sleep(65);
   end;
 
-  if SendUnicodeTextViaSendInput(Text) then
-    Exit(True);
-
-  // Fallback for apps rejecting raw KEYEVENTF_UNICODE streams
-  if InsertTextViaClipboardFallback(Text) then
-    Exit(True);
+  if NeedsUnicodeClipboard(Text) then
+  begin
+    if InsertTextViaClipboardThreadSafe(Text, False) then
+      Exit(True);
+    if SendUnicodeTextViaSendInput(Text) then
+      Exit(True);
+  end
+  else
+  begin
+    if SendUnicodeTextViaSendInput(Text) then
+      Exit(True);
+    if InsertTextViaClipboardThreadSafe(Text, False) then
+      Exit(True);
+  end;
 
   ErrorMsg := 'Windows blocked simulated text input into the target window (for example, an elevated/Administrator app). Copy the text manually or run Avro X with matching privileges.';
 end;
+
+type
+  TVoiceInsertJob = record
+    TargetWnd: HWND;
+    Text: string;
+    OnError: TVoiceInsertErrorProc;
+  end;
+
+  TInsertionWorker = class(TThread)
+    private
+      FLock: TCriticalSection;
+      FSignal: TEvent;
+      FJobs: TList<TVoiceInsertJob>;
+      FLastInsertedWnd: HWND;
+      FLastInsertedText: string;
+      FLastInsertedTick: UInt64;
+    protected
+      procedure Execute; override;
+    public
+      constructor Create;
+      destructor Destroy; override;
+      procedure Enqueue(const Job: TVoiceInsertJob);
+      procedure Clear;
+  end;
+
+var
+  GInsertWorker: TInsertionWorker = nil;
+  GInsertInitLock: TCriticalSection = nil;
+
+constructor TInsertionWorker.Create;
+begin
+  inherited Create(False);
+  FreeOnTerminate := False;
+  FLock := TCriticalSection.Create;
+  FSignal := TEvent.Create(nil, False, False, '');
+  FJobs := TList<TVoiceInsertJob>.Create;
+  FLastInsertedWnd := 0;
+  FLastInsertedText := '';
+  FLastInsertedTick := 0;
+end;
+
+destructor TInsertionWorker.Destroy;
+begin
+  FreeAndNil(FJobs);
+  FreeAndNil(FSignal);
+  FreeAndNil(FLock);
+  inherited Destroy;
+end;
+
+procedure TInsertionWorker.Enqueue(const Job: TVoiceInsertJob);
+var
+  NowTick: UInt64;
+  IsDup: Boolean;
+begin
+  if Job.Text = '' then
+    Exit;
+
+  NowTick := GetTickCount64;
+  FLock.Enter;
+  try
+    IsDup := False;
+    if (FJobs.Count > 0) then
+    begin
+      if (FJobs[FJobs.Count - 1].TargetWnd = Job.TargetWnd) and
+         SameStr(FJobs[FJobs.Count - 1].Text, Job.Text) then
+        IsDup := True;
+    end
+    else if (FLastInsertedWnd = Job.TargetWnd) and
+            SameStr(FLastInsertedText, Job.Text) and
+            ((NowTick - FLastInsertedTick) < 350) then
+      IsDup := True;
+
+    if not IsDup then
+    begin
+      FJobs.Add(Job);
+      FSignal.SetEvent;
+    end;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TInsertionWorker.Clear;
+begin
+  FLock.Enter;
+  try
+    FJobs.Clear;
+    FLastInsertedText := '';
+    FLastInsertedWnd := 0;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TInsertionWorker.Execute;
+var
+  Job: TVoiceInsertJob;
+  HasJob, Ok: Boolean;
+  ErrMsg: string;
+  CurFg: HWND;
+begin
+  CoInitializeEx(nil, COINIT_APARTMENTTHREADED);
+  try
+    while not Terminated do
+    begin
+      HasJob := False;
+      FLock.Enter;
+      try
+        if FJobs.Count > 0 then
+        begin
+          Job := FJobs[0];
+          FJobs.Delete(0);
+          HasJob := True;
+        end;
+      finally
+        FLock.Leave;
+      end;
+
+      if not HasJob then
+      begin
+        FSignal.WaitFor(INFINITE);
+        Continue;
+      end;
+
+      if Terminated then
+        Break;
+
+      ErrMsg := '';
+      Ok := False;
+      if (Job.TargetWnd <> 0) and IsWindow(Job.TargetWnd) then
+      begin
+        CurFg := GetForegroundWindow;
+        if CurFg <> Job.TargetWnd then
+        begin
+          TThread.Synchronize(nil,
+            procedure
+            begin
+              ForceForegroundWindow(Job.TargetWnd);
+            end);
+          Sleep(55);
+        end;
+
+        if NeedsUnicodeClipboard(Job.Text) then
+        begin
+          Ok := InsertTextViaClipboardThreadSafe(Job.Text, True);
+          if not Ok then
+            Ok := SendUnicodeTextViaSendInput(Job.Text);
+        end
+        else
+        begin
+          Ok := SendUnicodeTextViaSendInput(Job.Text);
+          if not Ok then
+            Ok := InsertTextViaClipboardThreadSafe(Job.Text, True);
+        end;
+        if not Ok then
+          ErrMsg := 'Windows blocked simulated text input into the target window.';
+      end
+      else
+        ErrMsg := 'Target application window is no longer available.';
+
+      if Ok then
+      begin
+        FLock.Enter;
+        try
+          FLastInsertedWnd := Job.TargetWnd;
+          FLastInsertedText := Job.Text;
+          FLastInsertedTick := GetTickCount64;
+        finally
+          FLock.Leave;
+        end;
+      end
+      else if Assigned(Job.OnError) and (ErrMsg <> '') then
+      begin
+        TThread.Queue(nil,
+          procedure
+          begin
+            Job.OnError(ErrMsg);
+          end);
+      end;
+    end;
+  finally
+    CoUninitialize;
+  end;
+end;
+
+function EnsureWorker: TInsertionWorker;
+begin
+  if GInsertWorker = nil then
+  begin
+    GInsertInitLock.Enter;
+    try
+      if GInsertWorker = nil then
+        GInsertWorker := TInsertionWorker.Create;
+    finally
+      GInsertInitLock.Leave;
+    end;
+  end;
+  Result := GInsertWorker;
+end;
+
+procedure EnqueueTextInsertion(const TargetWnd: HWND; const Text: string;
+  const OnError: TVoiceInsertErrorProc);
+var
+  Job: TVoiceInsertJob;
+begin
+  if Text = '' then
+    Exit;
+  Job.TargetWnd := TargetWnd;
+  Job.Text := Text;
+  Job.OnError := OnError;
+  EnsureWorker.Enqueue(Job);
+end;
+
+procedure ClearInsertionQueue;
+begin
+  if GInsertWorker <> nil then
+    GInsertWorker.Clear;
+end;
+
+procedure ShutdownInsertionQueue;
+var
+  W: TInsertionWorker;
+begin
+  if GInsertWorker <> nil then
+  begin
+    W := GInsertWorker;
+    GInsertWorker := nil;
+    W.Clear;
+    W.Terminate;
+    W.FSignal.SetEvent;
+    W.WaitFor;
+    W.Free;
+  end;
+end;
+
+initialization
+  GInsertInitLock := TCriticalSection.Create;
+
+finalization
+  ShutdownInsertionQueue;
+  FreeAndNil(GInsertInitLock);
 
 end.

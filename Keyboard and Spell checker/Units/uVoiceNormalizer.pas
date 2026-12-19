@@ -16,6 +16,7 @@ uses
   System.StrUtils,
   uVoiceInterfaces;
 
+function CleanLiveVoiceSegment(const RawText: string): string;
 function NormalizeVoiceText(const RawText: string; const Lang: TVoiceLanguage;
   const AutoPunctuation: Boolean): string;
 
@@ -49,33 +50,48 @@ begin
   Result := Trim(Result);
 end;
 
-function NormalizeVoiceText(const RawText: string; const Lang: TVoiceLanguage;
-  const AutoPunctuation: Boolean): string;
+function CleanLiveVoiceSegment(const RawText: string): string;
 var
   S: string;
-  LastCh: Char;
 begin
   S := CollapseSpaces(RawText);
   if S = '' then
     Exit('');
 
-  // Clean accidental spaces before punctuation
+  // Clean accidental spaces before punctuation while preserving Bangla combining sequences & ZWJ/ZWNJ
   S := ReplaceStr(S, ' ,', ',');
   S := ReplaceStr(S, ' .', '.');
   S := ReplaceStr(S, ' ' + #$0964, #$0964);
   S := ReplaceStr(S, ' ?', '?');
   S := ReplaceStr(S, ' !', '!');
+  Result := Trim(S);
+end;
+
+function NormalizeVoiceText(const RawText: string; const Lang: TVoiceLanguage;
+  const AutoPunctuation: Boolean): string;
+var
+  S: string;
+  LastCh: WideChar;
+begin
+  S := CleanLiveVoiceSegment(RawText);
+  if S = '' then
+    Exit('');
 
   if AutoPunctuation and (Length(S) > 0) then
   begin
     LastCh := S[Length(S)];
-    if not CharInSet(LastCh, ['.', ',', '?', '!', ':', ';', '-', #$0964]) then
+    // Never treat low surrogate or already-punctuated text as needing trailing punctuation;
+    // avoid WideChar(#$0964) AnsiChar narrowing bug in CharInSet
+    if (Ord(LastCh) < $DC00) or (Ord(LastCh) > $DFFF) then
     begin
-      // If text ends with Bangla Unicode block character, use Bangla Dari (U+0964)
-      if (Lang = vlBanglaBD) and (Ord(LastCh) >= $0980) and (Ord(LastCh) <= $09FF) then
-        S := S + #$0964
-      else if Lang = vlEnglishUS then
-        S := S + '.';
+      if (not CharInSet(LastCh, ['.', ',', '?', '!', ':', ';', '-'])) and
+         (LastCh <> WideChar(#$0964)) then
+      begin
+        if (Lang = vlBanglaBD) and (Ord(LastCh) >= $0980) and (Ord(LastCh) <= $09FF) then
+          S := S + #$0964
+        else if Lang = vlEnglishUS then
+          S := S + '.';
+      end;
     end;
   end;
 

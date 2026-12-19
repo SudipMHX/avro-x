@@ -355,98 +355,84 @@ begin
     'const statusEl = document.getElementById("status");' +
     'const previewEl = document.getElementById("preview");' +
     'const lvlEl = document.getElementById("lvl");' +
-    'let rec = null, stream = null, audioCtx = null, rafId = 0, keepRunning = true, closedByHost = false;' +
-    'let finalChunks = [], lastSentFinal = "";' +
+    'let rec = null, keepRunning = true, isStopping = false, closedByHost = false, sentEnded = false, fatalError = false;' +
+    'let committedSegments = [], stopTimeout = 0;' +
     'async function sendEv(obj){ try { await fetch("/event?token="+encodeURIComponent(TOKEN), {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(obj)}); } catch(e){} }' +
-    'function stopMedia(){ keepRunning = false; if(rafId) cancelAnimationFrame(rafId); if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } if(audioCtx){ try{audioCtx.close();}catch(e){} audioCtx=null; } }' +
-    'async function startMicMeter(){' +
-    '  try {' +
-    '    stream = await navigator.mediaDevices.getUserMedia({audio:true});' +
-    '    audioCtx = new (window.AudioContext || window.webkitAudioContext)();' +
-    '    const src = audioCtx.createMediaStreamSource(stream);' +
-    '    const an = audioCtx.createAnalyser(); an.fftSize = 256; src.connect(an);' +
-    '    const data = new Uint8Array(an.frequencyBinCount);' +
-    '    let lastPost = 0;' +
-    '    const tick = (now) => {' +
-    '      if(!keepRunning) return;' +
-    '      an.getByteTimeDomainData(data);' +
-    '      let sum = 0; for(let i=0;i<data.length;i++){ const v=(data[i]-128)/128; sum += v*v; }' +
-    '      const rms = Math.min(1, Math.sqrt(sum/data.length)*3.2);' +
-    '      lvlEl.style.width = Math.round(rms*100) + "%";' +
-    '      if(now - lastPost > 120){ lastPost = now; sendEv({type:"level", value:Number(rms.toFixed(3))}); }' +
-    '      rafId = requestAnimationFrame(tick);' +
-    '    };' +
-    '    rafId = requestAnimationFrame(tick);' +
-    '  } catch(e){}' +
+    'function flushFinalEnd(reason){' +
+    '  if(stopTimeout){ clearTimeout(stopTimeout); stopTimeout = 0; }' +
+    '  if(sentEnded) return; sentEnded = true;' +
+    '  lvlEl.style.width = "0%";' +
+    '  const lf = committedSegments.join(" ").trim();' +
+    '  sendEv({type:"state", state:"ended", reason:reason || "ended", finalText:lf});' +
+    '  setTimeout(()=>{ try{window.close();}catch(e){} }, 220);' +
     '}' +
-    'function finish(closeWin){' +
-    '  stopMedia();' +
-    '  if(rec){ try{rec.stop();}catch(e){} }' +
-    '  if(closeWin) setTimeout(()=>{ try{window.close();}catch(e){} }, 180);' +
+    'function requestStop(reason){' +
+    '  if(isStopping || sentEnded) return;' +
+    '  keepRunning = false; isStopping = true;' +
+    '  statusEl.textContent = "Finalizing transcript...";' +
+    '  sendEv({type:"state", state:"finalizing", reason:reason});' +
+    '  stopTimeout = setTimeout(()=>flushFinalEnd(reason + "_timeout"), 1400);' +
+    '  if(rec){ try{ rec.stop(); } catch(e){ flushFinalEnd(reason); } } else { flushFinalEnd(reason); }' +
     '}' +
-    'document.getElementById("btnStop").onclick = async () => {' +
-    '  const latestFinal = finalChunks.join(" ").trim();' +
-    '  await sendEv({type:"state", state:"stopped_by_user", finalText:latestFinal});' +
-    '  finish(true);' +
-    '};' +
-    'window.addEventListener("beforeunload", () => { stopMedia(); if(rec){ try{rec.abort();}catch(e){} } if(!closedByHost) navigator.sendBeacon("/event?token="+encodeURIComponent(TOKEN), JSON.stringify({type:"state", state:"window_closed"})); });' +
+    'document.getElementById("btnStop").onclick = () => { requestStop("user"); };' +
+    'window.addEventListener("beforeunload", () => { keepRunning = false; if(rec){ try{rec.abort();}catch(e){} } if(!closedByHost && !sentEnded) navigator.sendBeacon("/event?token="+encodeURIComponent(TOKEN), JSON.stringify({type:"state", state:"window_closed"})); });' +
     'async function pollCmd(){' +
-    '  while(keepRunning){' +
+    '  while(keepRunning && !isStopping){' +
     '    try {' +
     '      const r = await fetch("/cmd?token="+encodeURIComponent(TOKEN));' +
     '      const j = await r.json();' +
-    '      if(j.cmd === "stop"){ closedByHost = true; const lf = finalChunks.join(" ").trim(); await sendEv({type:"state", state:"stopped_by_host", finalText:lf}); finish(true); break; }' +
-    '      if(j.cmd === "cancel"){ closedByHost = true; stopMedia(); if(rec){try{rec.abort();}catch(e){}} setTimeout(()=>{try{window.close();}catch(e){}}, 120); break; }' +
+    '      if(j.cmd === "stop"){ closedByHost = true; requestStop("host"); break; }' +
+    '      if(j.cmd === "cancel"){ closedByHost = true; keepRunning = false; sentEnded = true; if(rec){try{rec.abort();}catch(e){}} setTimeout(()=>{try{window.close();}catch(e){}}, 120); break; }' +
     '    } catch(e){ break; }' +
-    '    await new Promise(res=>setTimeout(res, 220));' +
+    '    await new Promise(res=>setTimeout(res, 200));' +
     '  }' +
     '}' +
     'if(!SR){' +
     '  statusEl.textContent = "Web Speech API not supported in this browser.";' +
     '  sendEv({type:"error", code:"unsupported", message:"SpeechRecognition API is unavailable in this browser."});' +
     '} else {' +
-    '  startMicMeter(); pollCmd();' +
+    '  pollCmd();' +
     '  const launchRec = () => {' +
-    '    if(!keepRunning) return;' +
-    '    rec = new SR(); rec.lang = LANG; rec.continuous = true; rec.interimResults = true;' +
-    '    let sessionFinal = "", sentFinalIdx = 0;' +
-    '    rec.onstart = () => { statusEl.textContent = "Listening (" + LANG + ")..."; sendEv({type:"state", state:"listening"}); };' +
+    '    if(!keepRunning || isStopping || fatalError) return;' +
+    '    rec = new SR(); rec.lang = LANG; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;' +
+    '    let committedIdx = new Set();' +
+    '    rec.onstart = () => { statusEl.textContent = "Listening (" + LANG + ")..."; lvlEl.style.width = "35%"; sendEv({type:"state", state:"listening"}); };' +
+    '    rec.onspeechstart = () => { lvlEl.style.width = "75%"; };' +
+    '    rec.onspeechend = () => { lvlEl.style.width = "25%"; };' +
     '    rec.onresult = (ev) => {' +
-    '      let interim = "", finalized = "", newlyFinal = "";' +
+    '      let interim = "", newlyFinalParts = [];' +
     '      for(let i=0; i<ev.results.length; i++){' +
-    '        const t = ev.results[i][0].transcript;' +
     '        if(ev.results[i].isFinal){' +
-    '          finalized += t + " ";' +
-    '          if(i >= sentFinalIdx){ newlyFinal += t + " "; sentFinalIdx = i + 1; }' +
-    '        } else { interim += t; }' +
+    '          if(!committedIdx.has(i)){' +
+    '            committedIdx.add(i);' +
+    '            const seg = String(ev.results[i][0].transcript || "").trim();' +
+    '            if(seg){ committedSegments.push(seg); newlyFinalParts.push(seg); }' +
+    '          }' +
+    '        } else {' +
+    '          interim += String(ev.results[i][0].transcript || "");' +
+    '        }' +
     '      }' +
-    '      const combinedFinal = (finalChunks.join(" ") + " " + finalized).trim();' +
-    '      const fullDisplay = (combinedFinal + " " + interim).trim();' +
-    '      const delta = newlyFinal.trim();' +
+    '      const fullFinal = committedSegments.join(" ").trim();' +
+    '      const delta = newlyFinalParts.join(" ").trim();' +
+    '      const fullDisplay = (fullFinal + (interim.trim() ? (" " + interim.trim()) : "")).trim();' +
     '      previewEl.textContent = fullDisplay || "Listening...";' +
-    '      sessionFinal = finalized.trim();' +
-    '      const hasNewFinal = (delta !== "") || (combinedFinal !== "" && combinedFinal !== lastSentFinal);' +
-    '      if(hasNewFinal) lastSentFinal = combinedFinal;' +
-    '      sendEv({type:"transcript", text:fullDisplay, finalText:combinedFinal, deltaText:delta, isFinal:hasNewFinal});' +
+    '      const hasNewFinal = delta !== "";' +
+    '      sendEv({type:"transcript", text:fullDisplay, finalText:fullFinal, deltaText:delta, isFinal:hasNewFinal});' +
     '    };' +
     '    rec.onerror = (ev) => {' +
-    '      if(ev.error === "no-speech" && keepRunning) return;' +
+    '      if(ev.error === "no-speech" && keepRunning && !isStopping) return;' +
+    '      if(ev.error === "aborted" && isStopping) return;' +
     '      statusEl.textContent = "Error: " + ev.error;' +
+    '      const isFatal = (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "network" || ev.error === "audio-capture" || ev.error === "language-not-supported");' +
+    '      if(isFatal){ fatalError = true; keepRunning = false; }' +
     '      sendEv({type:"error", code:ev.error, message:ev.message || ev.error});' +
-    '      if(ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "network" || ev.error === "audio-capture"){ finish(false); }' +
     '    };' +
     '    rec.onend = () => {' +
-    '      if(sessionFinal){ finalChunks.push(sessionFinal); sessionFinal = ""; }' +
-    '      const lf = finalChunks.join(" ").trim();' +
-    '      if(lf && lf !== lastSentFinal){' +
-    '        const d = lf.startsWith(lastSentFinal) ? lf.slice(lastSentFinal.length).trim() : lf;' +
-    '        lastSentFinal = lf;' +
-    '        sendEv({type:"transcript", text:lf, finalText:lf, deltaText:d, isFinal:true});' +
-    '      }' +
-    '      if(keepRunning){ setTimeout(launchRec, 120); }' +
-    '      else { sendEv({type:"state", state:"ended", finalText:lf}); }' +
+    '      if(fatalError) return;' +
+    '      if(keepRunning && !isStopping){ setTimeout(launchRec, 90); }' +
+    '      else { flushFinalEnd("onend"); }' +
     '    };' +
-    '    try { rec.start(); } catch(e){ sendEv({type:"error", code:"start_failed", message:e.message}); }' +
+    '    try { rec.start(); } catch(e){ fatalError = true; keepRunning = false; sendEv({type:"error", code:"start_failed", message:e.message}); }' +
     '  };' +
     '  launchRec();' +
     '}' +
@@ -548,11 +534,13 @@ begin
             StateVal := Obj.GetValue<string>('state', '');
             if StateVal = 'listening' then
               QueueState(vssListening, 'Listening via Browser Speech Recognition...')
+            else if StateVal = 'finalizing' then
+              QueueState(vssProcessing, 'Finalizing transcription...')
             else if (StateVal = 'stopped_by_user') or (StateVal = 'stopped_by_host') or (StateVal = 'ended') then
             begin
               FinalVal := Obj.GetValue<string>('finalText', '');
               DeltaVal := Trim(Obj.GetValue<string>('deltaText', ''));
-              if FinalVal <> '' then
+              if (FinalVal <> '') and (DeltaVal <> '') then
               begin
                 FLock.Enter;
                 try
@@ -562,7 +550,9 @@ begin
                   FLock.Leave;
                 end;
                 QueueTranscript(FinalVal, True);
-              end;
+              end
+              else if FinalVal <> '' then
+                QueueTranscript(FinalVal, True);
               FLock.Enter;
               try
                 FActive := False;
@@ -718,7 +708,8 @@ begin
   end;
 
   Url := Format('http://127.0.0.1:%d/voice?token=%s', [Port, FToken]);
-  CmdLine := Format('"%s" --app="%s" --window-size=360,180 --window-position=24,24', [ExePath, Url]);
+  CmdLine := Format('"%s" --app="%s" --window-size=360,180 --window-position=24,24 --disable-extensions --disable-sync --no-first-run --disable-background-networking',
+    [ExePath, Url]);
   UniqueString(CmdLine);
 
   ZeroMemory(@SI, SizeOf(SI));
